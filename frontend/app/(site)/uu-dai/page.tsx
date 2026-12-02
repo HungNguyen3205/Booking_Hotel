@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { PHOTOS } from '@/lib/glg-photos';
 import { getPosts } from '@/lib/site-api';
 import { PageHero, Unavailable } from '@/components/site/common';
 import { PostList } from '@/components/site/PostList';
@@ -16,7 +17,7 @@ export default async function OffersPage() {
   const posts = await getPosts('offer');
   return (
     <>
-      <PageHero eyebrow="Ưu đãi" title="Ưu đãi đang áp dụng" />
+      <PageHero eyebrow="Ưu đãi" title="Ưu đãi đang áp dụng" photo={PHOTOS.kemY} note="Một chút ngọt ngào" />
       <section className="wrap" style={{ paddingBottom: 72 }}>
         {posts === null ? <Unavailable what="danh sách ưu đãi" /> : posts.length === 0 ? (
           <div className="state"><strong>Hiện chưa có chương trình ưu đãi</strong>

@@ -14,16 +14,15 @@ const NAV = [
   { href: '/lien-he', label: 'Liên hệ' },
 ];
 
-/** Trang chủ: header trong suốt trên ảnh hero, có nền khi cuộn. Nút Đặt phòng luôn hiện (cả điện thoại). */
+/** Thanh điều hướng dạng "nhãn dán" nổi: viên thuốc viền đậm, thu gọn khi cuộn. Nút Đặt phòng luôn hiện (cả điện thoại). */
 export function Header() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
-  const overlay = pathname === '/';
   useEffect(() => setOpen(false), [pathname]);
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 40);
+    const onScroll = () => setScrolled(window.scrollY > 24);
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
@@ -36,20 +35,20 @@ export function Header() {
   }, [open]);
 
   return (
-    <header className={`site-header ${overlay && !scrolled && !open ? 'is-overlay' : 'is-solid'}`}>
-      <div className="wrap header-row">
+    <header className={`site-header ${scrolled ? 'is-scrolled' : ''} ${open ? 'is-open' : ''}`}>
+      <div className="header-pill">
         <Link href="/" className="logo" title="Về trang chủ">
           <span className="logo-mark" aria-hidden><img src="/images/glg/logo.webp" alt="" width={46} height={46} /></span>
-          <span><strong>GLG</strong><small>Hotel &amp; Spa · Đà Nẵng</small></span>
+          <span className="logo-word"><strong>GLG</strong><small>Hotel &amp; Spa</small></span>
         </Link>
         <nav id="site-nav" className={`site-nav ${open ? 'open' : ''}`} aria-label="Điều hướng chính">
           {NAV.map(n => (
             <Link key={n.href} href={n.href} aria-current={pathname.startsWith(n.href) ? 'page' : undefined}>{n.label}</Link>
           ))}
-          <Link href="/tra-cuu" aria-current={pathname.startsWith('/tra-cuu') ? 'page' : undefined}>Tra cứu đặt phòng</Link>
+          <Link href="/tra-cuu" className="nav-lookup" aria-current={pathname.startsWith('/tra-cuu') ? 'page' : undefined}>Tra cứu đặt phòng</Link>
         </nav>
         <div className="header-actions">
-          <Link href="/dat-phong" className="btn btn-bronze btn-sm header-cta">Đặt phòng</Link>
+          <Link href="/dat-phong" className="btn btn-sun btn-sm header-cta">Đặt phòng</Link>
           <button ref={toggle} className="icon-btn menu-toggle" aria-expanded={open} aria-controls="site-nav" aria-label={open ? 'Đóng menu' : 'Mở menu'} onClick={() => setOpen(o => !o)}>
             {open ? <X size={22} /> : <Menu size={22} />}
           </button>

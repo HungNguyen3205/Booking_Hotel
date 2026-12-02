@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Image from 'next/image';
 import { Clock, Mail, MapPin, Phone } from 'lucide-react';
+import { PHOTOS } from '@/lib/glg-photos';
 import { getSite } from '@/lib/site-api';
 import { PageHero, Unavailable } from '@/components/site/common';
 
@@ -18,7 +19,7 @@ export default async function ContactPage() {
   const s = data?.site;
   return (
     <>
-      <PageHero eyebrow="Liên hệ" title="Liên hệ & vị trí" />
+      <PageHero eyebrow="Liên hệ" title="Liên hệ & vị trí" photo={PHOTOS.congMaiLa} note="Hẹn bạn ở cổng mái lá" />
       <section className="wrap split" style={{ paddingBottom: 72 }}>
         {!data ? <Unavailable what="thông tin liên hệ" /> : (
           <div className="stack" style={{ gap: 20 }}>
@@ -36,7 +37,7 @@ export default async function ContactPage() {
             </div>
           </div>
         )}
-        <div className="photo"><Image src="/images/glg/mat-tien.webp" alt="Tòa nhà GLG HOTEL & SPA nhìn từ góc đường Ngô Quyền" fill sizes="(max-width: 960px) 100vw, 520px" /></div>
+        <div className="photo photo-arch"><Image src={PHOTOS.matTienPho.src} alt={PHOTOS.matTienPho.alt} fill sizes="(max-width: 960px) 100vw, 520px" /></div>
       </section>
     </>
   );

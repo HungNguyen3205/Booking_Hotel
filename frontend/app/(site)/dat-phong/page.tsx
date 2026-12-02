@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Image from 'next/image';
 import { Suspense } from 'react';
+import { PHOTOS } from '@/lib/glg-photos';
 import { BookingFlow } from '@/components/site/BookingFlow';
 import { Loading } from '@/components/ui';
 
@@ -13,15 +14,14 @@ export const metadata: Metadata = {
 export default function BookingPage() {
   return (
     <>
-      {/* Dải ảnh thật (cổng GLG Hotel Wellness) làm nền; khung tìm phòng dạng "vé lưu trú" nằm đè lên mép dưới.
-          Không dùng ảnh hàng rào tre đầy đủ vì có bảng hiệu của cơ sở khác. */}
+      {/* Dải ảnh thật (quầy lễ tân hình thuyền tre) làm nền; khung tìm phòng dạng "vé lưu trú" nằm đè lên mép dưới. */}
       <section className="book-hero">
         <div className="book-hero-media" aria-hidden>
-          <Image src="/images/glg/cong-wellness.webp" alt="" fill sizes="100vw" fetchPriority="low" />
+          <Image src={PHOTOS.quayThuyenKen.src} alt="" fill sizes="100vw" fetchPriority="low" />
         </div>
         <div className="wrap book-hero-text">
           <div className="eyebrow">Đặt phòng trực tiếp</div>
-          <h1>Giữ cho mình <em>một khoảng xanh</em></h1>
+          <h1>Lên thuyền, <em>ghé GLG</em></h1>
           <p>Chọn ngày và số khách, xem phòng còn trống cùng giá từng đêm, rồi hoàn tất ngay trên một trang.</p>
         </div>
       </section>

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { PHOTOS } from '@/lib/glg-photos';
 import { getPosts } from '@/lib/site-api';
 import { PageHero, Unavailable } from '@/components/site/common';
 import { PostList } from '@/components/site/PostList';
@@ -15,7 +16,7 @@ export default async function PostsPage() {
   const posts = await getPosts('article');
   return (
     <>
-      <PageHero eyebrow="Bài viết" title="Tin tức & cảm hứng" />
+      <PageHero eyebrow="Bài viết" title="Tin tức & cảm hứng" photo={PHOTOS.bienGoDoc} note="Chuyện ở GLG" />
       <section className="wrap" style={{ paddingBottom: 72 }}>
         {posts === null ? <Unavailable what="bài viết" /> : posts.length === 0
           ? <div className="state"><strong>Chưa có bài viết</strong><span className="small">Nội dung đang được khách sạn chuẩn bị.</span></div>

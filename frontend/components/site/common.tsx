@@ -3,18 +3,25 @@ import Link from 'next/link';
 import { AlertTriangle, BedDouble, ImageOff, Mail, MapPin, Maximize, Phone, Users } from 'lucide-react';
 import type { RoomType, SiteData } from '@/lib/site-api';
 import { money } from '@/lib/format';
+import type { GlgPhoto } from '@/lib/glg-photos';
 import { RoomPlate } from './RoomPlate';
+import { Squiggle, Sun, Wave } from './Ornaments';
 
 export function Footer({ site }: { site: SiteData | null }) {
   const h = site?.hotel;
   return (
     <footer className="site-footer">
+      <Wave className="footer-wave" />
       <div className="wrap">
+        <div className="footer-hello">
+          <p className="hand">Hẹn gặp lại bạn ở Đà Nẵng!</p>
+          <Link href="/dat-phong" className="btn btn-sun btn-lg">Đặt phòng trực tiếp</Link>
+        </div>
         <div className="cols">
           <div className="stack">
             <Link href="/" className="logo"><span className="logo-mark" aria-hidden><img src="/images/glg/logo.webp" alt="" width={46} height={46} /></span>
-              <span><strong>GLG</strong><small>Hotel &amp; Spa · Đà Nẵng</small></span></Link>
-            <p className="footer-line">Một khoảng xanh để nghỉ lại giữa nhịp sống Đà Nẵng.</p>
+              <span className="logo-word"><strong>GLG</strong><small>Hotel &amp; Spa</small></span></Link>
+            <p className="footer-line">Sống xanh · An bình · Thịnh vượng</p>
             <ul>
               {h?.address && <li><MapPin size={14} aria-hidden /> {h.address}</li>}
               {h?.phone && <li><Phone size={14} aria-hidden /> <a href={`tel:${h.phone.replace(/\s/g, '')}`}>{h.phone}</a></li>}
@@ -97,13 +104,24 @@ export function JsonLd({ data }: { data: Record<string, unknown> }) {
   return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, '\\u003c') }} />;
 }
 
-export function PageHero({ eyebrow, title, intro }: { eyebrow?: string; title: string; intro?: string }) {
+/** Tiêu đề trang con: chữ lớn, nét vẽ tay, mặt trời; có thể kèm một ảnh polaroid nghiêng bên phải. */
+export function PageHero({ eyebrow, title, intro, photo, note }: { eyebrow?: string; title: string; intro?: string; photo?: GlgPhoto; note?: string }) {
   return (
-    <section className="page-hero">
-      <div className="wrap">
-        {eyebrow && <div className="eyebrow">{eyebrow}</div>}
-        <h1>{title}</h1>
-        {intro && <p>{intro}</p>}
+    <section className={`page-hero ${photo ? 'has-photo' : ''}`}>
+      <Sun className="page-hero-sun" rays={16} />
+      <div className="wrap page-hero-grid">
+        <div>
+          {eyebrow && <div className="eyebrow">{eyebrow}</div>}
+          <h1>{title}</h1>
+          <Squiggle className="page-hero-squiggle" />
+          {intro && <p>{intro}</p>}
+        </div>
+        {photo && (
+          <figure className="page-hero-pol">
+            <div className="pol-img"><Image src={photo.sm} alt={photo.alt} fill preload sizes="(max-width: 760px) 60vw, 300px" /></div>
+            <figcaption className="hand">{note ?? photo.note}</figcaption>
+          </figure>
+        )}
       </div>
     </section>
   );

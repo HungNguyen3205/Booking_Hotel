@@ -1,3 +1,6 @@
+cd ~/glg && bash deploy/cpanel/deploy.sh
+
+
 # Triển khai lên cPanel (kéo code bằng git)
 
 Mô hình: **một lần clone**, mỗi lần cập nhật chỉ `git pull` + một lệnh `deploy.sh`. Code được build ngay trên server.

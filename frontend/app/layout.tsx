@@ -14,6 +14,11 @@ import '@fontsource/cormorant-garamond/vietnamese-500-italic.css';
 import '@fontsource/cormorant-garamond/latin-500.css';
 import '@fontsource/cormorant-garamond/latin-600.css';
 import '@fontsource/cormorant-garamond/latin-500-italic.css';
+// Website công khai (giao diện "Bưu thiếp nhiệt đới"): Fraunces biến thiên (trục mềm/lệch) + Dancing Script viết tay.
+import '@fontsource-variable/fraunces/full.css';
+import '@fontsource-variable/fraunces/full-italic.css';
+import '@fontsource/dancing-script/vietnamese-700.css';
+import '@fontsource/dancing-script/latin-700.css';
 import './globals.css';
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/+$/, '');
@@ -26,7 +31,7 @@ export const metadata: Metadata = {
   formatDetection: { telephone: false },
 };
 
-export const viewport: Viewport = { themeColor: '#233D35', width: 'device-width', initialScale: 1 };
+export const viewport: Viewport = { themeColor: '#0D3D48', width: 'device-width', initialScale: 1 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return <html lang="vi"><body>{children}</body></html>;
