@@ -1,7 +1,7 @@
 /* GLG HOTEL & SPA — website công khai. Giao diện "Bưu thiếp nhiệt đới".
    Màu lấy thẳng từ ảnh thật: xanh ngọc tường phòng (lagoon), vàng cột sảnh (sun), san hô của biển chỉ đường (coral),
    nâu tre (bamboo) trên nền giấy kem; chữ màu biển sâu (sea).
-   Chữ: Fraunces biến thiên (trục SOFT/WONK — mềm, hơi lệch, thủ công) + Dancing Script viết tay + Be Vietnam Pro cho nội dung.
+   Chữ: Roboto cho toàn bộ (tiêu đề + nội dung) + Dancing Script viết tay làm điểm nhấn.
    Ngôn ngữ hình: ảnh cắt dán (vòm, tròn, polaroid, tem răng cưa, khối hữu cơ), viền đậm + bóng lệch như nhãn dán,
    băng chữ chạy bắt chéo, mặt trời từ logo. Mọi chuyển động tắt khi người dùng chọn giảm chuyển động. */
 .site {
@@ -35,7 +35,7 @@
   --moss: #0f6b78;
   --line: #ecdcbc;
   --line-strong: #d9c294;
-  --serif: "Fraunces Variable", "Fraunces", Georgia, "Times New Roman", serif;
+  --serif: "Roboto", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
   --hand: "Dancing Script", "Segoe Script", cursive;
   --bamboo: repeating-linear-gradient(90deg, transparent 0 9px, rgba(201, 138, 62, .55) 9px 11px, transparent 11px 18px, rgba(201, 138, 62, .3) 18px 19px, transparent 19px 26px);
   --header-h: 84px;
