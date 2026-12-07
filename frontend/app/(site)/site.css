@@ -959,34 +959,38 @@ html:has(.site) { scroll-padding-top: calc(var(--header-h, 72px) + 16px); }
 .site { overflow-x: clip; }
 
 /* ---------- Liên hệ nhanh: Gọi · Zalo · Google Maps ----------
-   Máy tính: cột nút tròn góc phải dưới (rê chuột hiện nhãn). Điện thoại: thanh 3 nút cố định dưới cùng. */
-.contact-dock { position: fixed; z-index: 45; right: 18px; bottom: 18px; display: grid; gap: 12px; }
-.cd-btn { position: relative; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; text-decoration: none;
-  border: 2px solid var(--sea); box-shadow: 3px 3px 0 var(--sea); color: var(--sea); background: var(--paper);
+   Máy tính: cột nút tròn góc phải dưới (rê chuột hiện nhãn). Điện thoại: thanh 3 nút cố định dưới cùng, biểu tượng trên – chữ dưới. */
+.contact-dock { position: fixed; z-index: 45; right: 20px; bottom: 22px; display: grid; gap: 14px; }
+.cd-btn { position: relative; display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; text-decoration: none;
+  border: 2px solid var(--sea); box-shadow: 3px 3px 0 var(--sea); color: var(--sea); background: #fff;
   transition: transform .15s var(--ease), box-shadow .15s var(--ease); }
 .cd-btn:hover { transform: translate(-2px, -2px); box-shadow: 5px 5px 0 var(--sea); }
-.cd-call { background: var(--sun); }
-.cd-zalo { background: #fff; }
-.cd-map { background: var(--lagoon-soft); }
 .cd-icon { display: grid; place-items: center; }
-.cd-call .cd-icon svg { animation: cd-ring 2.4s ease-in-out infinite; }
+.cd-svg { display: block; width: 46px; height: 46px; }
+.cd-call .cd-svg { animation: cd-ring 2.4s ease-in-out infinite; }
+.cd-call::before { content: ""; position: absolute; inset: -2px; border-radius: inherit; border: 2px solid #1fa855; animation: cd-pulse 2.4s ease-out infinite; pointer-events: none; }
 .cd-label { position: absolute; right: calc(100% + 12px); top: 50%; translate: 0 -50%; display: grid; padding: 6px 14px; border-radius: 999px; white-space: nowrap;
   background: var(--sea); color: var(--paper); font-size: 14px; font-weight: 700; line-height: 1.2; opacity: 0; pointer-events: none; transition: opacity .2s; }
 .cd-label small { font-size: 12px; font-weight: 500; color: var(--sun-soft); }
 .cd-btn:hover .cd-label, .cd-btn:focus-visible .cd-label { opacity: 1; }
-@keyframes cd-ring { 0%, 60%, 100% { rotate: 0deg; } 8%, 24% { rotate: -14deg; } 16%, 32% { rotate: 14deg; } 40% { rotate: 0deg; } }
-@media (prefers-reduced-motion: reduce) { .cd-call .cd-icon svg { animation: none; } .cd-btn { transition: none; } }
+@keyframes cd-ring { 0%, 60%, 100% { rotate: 0deg; } 8%, 24% { rotate: -12deg; } 16%, 32% { rotate: 12deg; } 40% { rotate: 0deg; } }
+@keyframes cd-pulse { 0% { transform: scale(1); opacity: .8; } 70%, 100% { transform: scale(1.45); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .cd-call .cd-svg, .cd-call::before { animation: none; } .cd-btn { transition: none; } }
 @media (max-width: 640px) {
   .contact-dock { left: 0; right: 0; bottom: 0; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px;
     padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px)); background: var(--sea); border-top: 2px solid var(--sun);
     box-shadow: 0 -8px 24px rgba(8, 43, 51, .22); }
-  .cd-btn { width: auto; height: 50px; border-radius: 14px; box-shadow: none; border-width: 0; display: flex; justify-content: center; gap: 8px; padding-inline: 6px; }
+  .cd-btn { width: auto; height: 68px; border-radius: 16px; box-shadow: none; border: 0; background: var(--paper);
+    display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 6px 4px; }
   .cd-btn:hover { transform: none; box-shadow: none; }
-  .cd-label { position: static; translate: none; opacity: 1; padding: 0; background: none; color: inherit; font-size: 14.5px; }
+  .cd-btn:active { transform: scale(.97); }
+  .cd-call { background: var(--sun); }
+  .cd-call::before { display: none; }
+  .cd-svg { width: 32px; height: 32px; }
+  .cd-label { position: static; translate: none; opacity: 1; padding: 0; background: none; color: var(--sea); font-size: 13.5px; line-height: 1.1; }
   .cd-label small { display: none; }
-  .cd-zalo { color: #0068ff; }
   /* chừa chỗ cho thanh liên hệ để không che chân trang */
-  .site-footer { padding-bottom: calc(28px + 66px + env(safe-area-inset-bottom, 0px)); }
+  .site-footer { padding-bottom: calc(28px + 84px + env(safe-area-inset-bottom, 0px)); }
 }
 
 /* ---------- Ô chọn ngày trên iPhone (Safari) ----------
