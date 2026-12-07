@@ -3,6 +3,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowDown, ArrowRight, Clock, MapPin } from 'lucide-react';
 import { getSite, SITE_URL } from '@/lib/site-api';
+import { OG_BASE, OG_IMAGE, SEO_DESCRIPTION, SEO_TITLE } from '@/lib/seo';
 import { AMENITY_PHOTOS, PHOTOS, type GlgPhoto } from '@/lib/glg-photos';
 import { JsonLd, Unavailable } from '@/components/site/common';
 import { AmenityIcon } from '@/components/site/AmenityIcon';
@@ -13,9 +14,10 @@ import { CircleText, Spark, Squiggle, Sun, Wave } from '@/components/site/Orname
 export const revalidate = 60;
 
 export const metadata: Metadata = {
-  title: { absolute: 'GLG HOTEL & SPA · Khách sạn boutique tại 1081 Ngô Quyền, Đà Nẵng' },
-  description: 'Khách sạn boutique gần gũi thiên nhiên tại 1081 Ngô Quyền, Đà Nẵng: phòng đơn, phòng đôi, phòng gia đình, Mộc Spa. Xem phòng trống và đặt trực tiếp.',
+  title: { absolute: SEO_TITLE },
+  description: SEO_DESCRIPTION,
   alternates: { canonical: '/' },
+  openGraph: { ...OG_BASE, url: '/', title: SEO_TITLE, description: SEO_DESCRIPTION },
 };
 
 /** "Một vòng GLG": đi từ cổng vào tới phòng — mỗi khung một hình dạng khác nhau. */
@@ -58,11 +60,11 @@ export default async function HomePage() {
   const amenities = site?.amenities ?? [];
 
   const jsonLd = data && {
-    '@context': 'https://schema.org', '@type': 'Hotel', name: hotel!.name, url: SITE_URL, logo: `${SITE_URL}/images/glg/logo.png`,
+    '@context': 'https://schema.org', '@type': 'Hotel', name: hotel!.name, alternateName: 'GLG Hotel Đà Nẵng', description: SEO_DESCRIPTION, url: SITE_URL, logo: `${SITE_URL}/images/glg/logo.png`,
     address: { '@type': 'PostalAddress', streetAddress: hotel!.address?.split(',')[0]?.trim() ?? '1081 Ngô Quyền', addressLocality: 'Đà Nẵng', addressCountry: 'VN' },
     ...(hotel!.phone && { telephone: hotel!.phone }), ...(hotel!.email && { email: hotel!.email }),
     checkinTime: hotel!.check_in_time, checkoutTime: hotel!.check_out_time, currenciesAccepted: hotel!.currency,
-    image: [...(site?.gallery ?? []).map(g => `${SITE_URL}${g.url}`), `${SITE_URL}${PHOTOS.congMaiLa.src}`, `${SITE_URL}${PHOTOS.quayThuyenKen.src}`],
+    image: [`${SITE_URL}${OG_IMAGE.url}`, ...(site?.gallery ?? []).map(g => `${SITE_URL}${g.url}`), `${SITE_URL}${PHOTOS.congMaiLa.src}`, `${SITE_URL}${PHOTOS.quayThuyenKen.src}`],
     ...(site?.map_url && { hasMap: site.map_url }),
   };
 

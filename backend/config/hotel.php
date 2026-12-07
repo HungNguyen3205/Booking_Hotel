@@ -25,7 +25,7 @@ return [
         'code' => 'GLG-DN',
         'name' => 'GLG HOTEL & SPA',
         'address' => '1081 Ngô Quyền, Đà Nẵng',
-        'phone' => null,   // chưa cung cấp
+        'phone' => '0903 558855', // hotline khách sạn cung cấp (báo giá 03/12/2026)
         'email' => null,   // chưa cung cấp
         'check_in_time' => '14:00',  // TẠM
         'check_out_time' => '12:00', // TẠM

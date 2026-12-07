@@ -5,6 +5,7 @@ import type { RoomType, SiteData } from '@/lib/site-api';
 import { money } from '@/lib/format';
 import type { GlgPhoto } from '@/lib/glg-photos';
 import { RoomPlate } from './RoomPlate';
+import { telHref } from './ContactDock';
 import { Squiggle, Sun, Wave } from './Ornaments';
 
 export function Footer({ site }: { site: SiteData | null }) {
@@ -24,7 +25,7 @@ export function Footer({ site }: { site: SiteData | null }) {
             <p className="footer-line">Sống xanh · An bình · Thịnh vượng</p>
             <ul>
               {h?.address && <li><MapPin size={14} aria-hidden /> {h.address}</li>}
-              {h?.phone && <li><Phone size={14} aria-hidden /> <a href={`tel:${h.phone.replace(/\s/g, '')}`}>{h.phone}</a></li>}
+              {h?.phone && <li><Phone size={14} aria-hidden /> <a href={telHref(h.phone)}>{h.phone}</a></li>}
               {h?.email && <li><Mail size={14} aria-hidden /> <a href={`mailto:${h.email}`}>{h.email}</a></li>}
             </ul>
           </div>

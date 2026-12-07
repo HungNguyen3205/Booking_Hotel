@@ -7,6 +7,7 @@ import { capacityText, JsonLd, Paragraphs, RoomCard } from '@/components/site/co
 import { RoomPlate } from '@/components/site/RoomPlate';
 import { SearchForm } from '@/components/site/SearchForm';
 import { money } from '@/lib/format';
+import { OG_BASE } from '@/lib/seo';
 
 export const revalidate = 60;
 
@@ -20,7 +21,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: t.seo_title || `${t.name} ${t.area} m²`,
     description: t.seo_description || t.short_description || `${t.name} tại GLG HOTEL & SPA Đà Nẵng: ${t.area} m², ${capacityText(t).toLowerCase()}.`,
     alternates: { canonical: `/phong/${t.slug}` },
-    openGraph: t.images?.[0] ? { images: [{ url: t.images[0].url, alt: t.images[0].alt }] } : undefined,
+    openGraph: { ...OG_BASE, ...(t.images?.[0] && { images: [{ url: t.images[0].url, alt: t.images[0].alt }] }) },
   };
 }
 

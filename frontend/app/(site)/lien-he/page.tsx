@@ -4,6 +4,7 @@ import { Clock, Mail, MapPin, Phone } from 'lucide-react';
 import { PHOTOS } from '@/lib/glg-photos';
 import { getSite } from '@/lib/site-api';
 import { PageHero, Unavailable } from '@/components/site/common';
+import { telHref, zaloHref } from '@/components/site/ContactDock';
 
 export const revalidate = 60;
 
@@ -25,14 +26,15 @@ export default async function ContactPage() {
           <div className="stack" style={{ gap: 20 }}>
             <ul className="contact-list">
               {h?.address && <li><MapPin size={18} aria-hidden /><div><strong>Địa chỉ</strong><br />{h.address}</div></li>}
-              {h?.phone && <li><Phone size={18} aria-hidden /><div><strong>Điện thoại</strong><br /><a href={`tel:${h.phone.replace(/\s/g, '')}`}>{h.phone}</a></div></li>}
+              {h?.phone && <li><Phone size={18} aria-hidden /><div><strong>Điện thoại</strong><br /><a href={telHref(h.phone)}>{h.phone}</a></div></li>}
               {h?.email && <li><Mail size={18} aria-hidden /><div><strong>Email</strong><br /><a href={`mailto:${h.email}`}>{h.email}</a></div></li>}
               {h && <li><Clock size={18} aria-hidden /><div><strong>Giờ nhận / trả phòng</strong><br />Nhận phòng từ {h.check_in_time} · Trả phòng trước {h.check_out_time}</div></li>}
             </ul>
             {!h?.phone && !h?.email && <p className="small muted">Số điện thoại và email liên hệ đang được khách sạn cập nhật.</p>}
             <div className="row">
+              {h?.phone && <a className="btn btn-sun" href={telHref(h.phone)}><Phone size={16} aria-hidden /> Gọi {h.phone}</a>}
               {s?.map_url && <a className="btn btn-primary" href={s.map_url} target="_blank" rel="noopener noreferrer"><MapPin size={16} aria-hidden /> Mở Google Maps</a>}
-              {s?.zalo && <a className="btn" href={s.zalo.startsWith('http') ? s.zalo : `https://zalo.me/${s.zalo}`} target="_blank" rel="noopener noreferrer">Zalo</a>}
+              {zaloHref(s?.zalo) && <a className="btn" href={zaloHref(s?.zalo)!} target="_blank" rel="noopener noreferrer">Nhắn Zalo</a>}
               {s?.facebook && <a className="btn" href={s.facebook} target="_blank" rel="noopener noreferrer">Facebook</a>}
             </div>
           </div>

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { OG_BASE } from '@/lib/seo';
 import Image from 'next/image';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -18,7 +19,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: p.title,
     description: p.excerpt ?? p.body.slice(0, 155),
     alternates: { canonical: `/bai-viet/${p.slug}` },
-    openGraph: { type: 'article', title: p.title, ...(p.cover && { images: [{ url: p.cover, alt: p.cover_alt ?? '' }] }) },
+    openGraph: { ...OG_BASE, type: 'article', title: p.title, ...(p.cover && { images: [{ url: p.cover, alt: p.cover_alt ?? '' }] }) },
   };
 }
 

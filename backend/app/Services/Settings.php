@@ -71,7 +71,7 @@ class Settings
                 ['url' => '/images/glg/hang-rao-tre.webp', 'alt' => 'Hàng rào tre, cây xanh và khu vui chơi Kids'],
             ],
             'map_url' => 'https://www.google.com/maps/search/?api=1&query=1081+Ng%C3%B4+Quy%E1%BB%81n+%C4%90%C3%A0+N%E1%BA%B5ng',
-            'zalo' => '',
+            'zalo' => '0903558855', // Zalo theo số hotline — đổi ở Cấu hình → Website nếu khác
             'facebook' => '',
         ],
     ];

@@ -15,14 +15,17 @@ import '@fontsource/roboto/latin-500-italic.css';
 import '@fontsource/dancing-script/vietnamese-700.css';
 import '@fontsource/dancing-script/latin-700.css';
 import './globals.css';
+import { OG_BASE, OG_IMAGE, SEO_DESCRIPTION, SEO_TITLE, SITE_NAME } from '@/lib/seo';
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/+$/, '');
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: { default: 'GLG HOTEL & SPA · Khách sạn tại 1081 Ngô Quyền, Đà Nẵng', template: '%s · GLG HOTEL & SPA' },
-  description: 'GLG HOTEL & SPA — khách sạn boutique gần gũi thiên nhiên tại 1081 Ngô Quyền, Đà Nẵng. Xem loại phòng, tiện ích Mộc Spa và đặt phòng trực tiếp.',
-  applicationName: 'GLG HOTEL & SPA',
+  title: { default: SEO_TITLE, template: `%s | ${SITE_NAME}` },
+  description: SEO_DESCRIPTION,
+  applicationName: SITE_NAME,
+  openGraph: { ...OG_BASE, title: SEO_TITLE, description: SEO_DESCRIPTION },
+  twitter: { card: 'summary_large_image', title: SEO_TITLE, description: SEO_DESCRIPTION, images: [OG_IMAGE.url] },
   formatDetection: { telephone: false },
 };
 

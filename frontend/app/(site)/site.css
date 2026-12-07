@@ -957,3 +957,51 @@ html:has(.site) { scroll-padding-top: calc(var(--header-h, 72px) + 16px); }
 
 /* Họa tiết xoay (mặt trời, băng chữ) không bao giờ tạo thanh cuộn ngang; dùng clip để header/khung dính vẫn hoạt động */
 .site { overflow-x: clip; }
+
+/* ---------- Liên hệ nhanh: Gọi · Zalo · Google Maps ----------
+   Máy tính: cột nút tròn góc phải dưới (rê chuột hiện nhãn). Điện thoại: thanh 3 nút cố định dưới cùng. */
+.contact-dock { position: fixed; z-index: 45; right: 18px; bottom: 18px; display: grid; gap: 12px; }
+.cd-btn { position: relative; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; text-decoration: none;
+  border: 2px solid var(--sea); box-shadow: 3px 3px 0 var(--sea); color: var(--sea); background: var(--paper);
+  transition: transform .15s var(--ease), box-shadow .15s var(--ease); }
+.cd-btn:hover { transform: translate(-2px, -2px); box-shadow: 5px 5px 0 var(--sea); }
+.cd-call { background: var(--sun); }
+.cd-zalo { background: #fff; }
+.cd-map { background: var(--lagoon-soft); }
+.cd-icon { display: grid; place-items: center; }
+.cd-call .cd-icon svg { animation: cd-ring 2.4s ease-in-out infinite; }
+.cd-label { position: absolute; right: calc(100% + 12px); top: 50%; translate: 0 -50%; display: grid; padding: 6px 14px; border-radius: 999px; white-space: nowrap;
+  background: var(--sea); color: var(--paper); font-size: 14px; font-weight: 700; line-height: 1.2; opacity: 0; pointer-events: none; transition: opacity .2s; }
+.cd-label small { font-size: 12px; font-weight: 500; color: var(--sun-soft); }
+.cd-btn:hover .cd-label, .cd-btn:focus-visible .cd-label { opacity: 1; }
+@keyframes cd-ring { 0%, 60%, 100% { rotate: 0deg; } 8%, 24% { rotate: -14deg; } 16%, 32% { rotate: 14deg; } 40% { rotate: 0deg; } }
+@media (prefers-reduced-motion: reduce) { .cd-call .cd-icon svg { animation: none; } .cd-btn { transition: none; } }
+@media (max-width: 640px) {
+  .contact-dock { left: 0; right: 0; bottom: 0; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px;
+    padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px)); background: var(--sea); border-top: 2px solid var(--sun);
+    box-shadow: 0 -8px 24px rgba(8, 43, 51, .22); }
+  .cd-btn { width: auto; height: 50px; border-radius: 14px; box-shadow: none; border-width: 0; display: flex; justify-content: center; gap: 8px; padding-inline: 6px; }
+  .cd-btn:hover { transform: none; box-shadow: none; }
+  .cd-label { position: static; translate: none; opacity: 1; padding: 0; background: none; color: inherit; font-size: 14.5px; }
+  .cd-label small { display: none; }
+  .cd-zalo { color: #0068ff; }
+  /* chừa chỗ cho thanh liên hệ để không che chân trang */
+  .site-footer { padding-bottom: calc(28px + 66px + env(safe-area-inset-bottom, 0px)); }
+}
+
+/* ---------- Ô chọn ngày trên iPhone (Safari) ----------
+   Safari iOS vẽ ô ngày theo bề rộng chữ ("ngày 7 thg 12, 2026") và bỏ qua width → tràn khỏi cột, đè lên ô bên cạnh.
+   Bỏ giao diện gốc để ô nhận đúng bề rộng cột; chữ căn trái. Màn hẹp: mỗi ô ngày chiếm cả hàng. */
+.site input[type="date"] { -webkit-appearance: none; appearance: none; display: block; width: 100%; min-width: 0; max-width: 100%; overflow: hidden; text-align: left; }
+.site input[type="date"]::-webkit-date-and-time-value { text-align: left; margin: 0; min-height: 1.2em; }
+.site input[type="date"]::-webkit-calendar-picker-indicator { margin-left: 4px; }
+.search-bar .field, .ticket-search .field { min-width: 0; }
+@media (max-width: 480px) {
+  .search-bar, .search-bar.stacked { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .search-bar .field:has(input[type="date"]) { grid-column: 1 / -1; }
+  .ts-dates { grid-template-columns: minmax(0, 1fr); }
+}
+/* Cuống "số đêm" trên điện thoại là nhãn nhỏ phía trên hai ô ngày (luật chiều cao 60px ở trên không áp dụng) */
+@media (max-width: 640px) {
+  .ts-stub { height: auto; min-width: 0; padding: 4px 14px; }
+}

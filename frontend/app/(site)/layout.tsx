@@ -1,5 +1,6 @@
 import { Header } from '@/components/site/Header';
 import { Footer } from '@/components/site/common';
+import { ContactDock } from '@/components/site/ContactDock';
 import { getSite } from '@/lib/site-api';
 import './site.css';
 
@@ -14,6 +15,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       <Header />
       <main id="noi-dung">{children}</main>
       <Footer site={site} />
+      <ContactDock data={site} />
     </div>
   );
 }
