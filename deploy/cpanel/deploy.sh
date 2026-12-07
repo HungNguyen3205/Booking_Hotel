@@ -38,11 +38,14 @@ cd "$ROOT/backend"
 "$COMPOSER_BIN" install --no-dev --optimize-autoloader --no-interaction --no-progress
 mkdir -p storage/app/public storage/app/private storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache
 
+# Xóa cache cấu hình TRƯỚC khi migrate: migration đọc config() phải thấy cấu hình mới, không phải bản cache cũ
+step "Backend: xóa cache cấu hình/route/view cũ"
+"$PHP_BIN" artisan config:clear >/dev/null && "$PHP_BIN" artisan route:clear >/dev/null && "$PHP_BIN" artisan view:clear >/dev/null
+
 step "Backend: cập nhật CSDL (migrate)"
 "$PHP_BIN" artisan migrate --force
 
-step "Backend: nạp cache cấu hình/route/view"
-"$PHP_BIN" artisan config:clear >/dev/null && "$PHP_BIN" artisan route:clear >/dev/null && "$PHP_BIN" artisan view:clear >/dev/null
+step "Backend: nạp cache cấu hình/route"
 "$PHP_BIN" artisan config:cache
 "$PHP_BIN" artisan route:cache
 
@@ -80,3 +83,4 @@ step "Frontend: khởi động lại ứng dụng Node"
 mkdir -p tmp && touch tmp/restart.txt
 
 step "Xong. Mở website và /admin để kiểm tra."
+printf '\033[1;33m[!] Nếu website chưa đổi hoặc mất giao diện: vào cPanel → Setup Node.js App → bấm Restart ứng dụng GLG.\033[0m\n'

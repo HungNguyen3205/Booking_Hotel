@@ -1,15 +1,21 @@
 import Image from 'next/image';
 import Link from 'next/link';
-import { AlertTriangle, BedDouble, ImageOff, Mail, MapPin, Maximize, Phone, Users } from 'lucide-react';
+import { AlertTriangle, BedDouble, Clock, ImageOff, Mail, MapPin, Maximize, MessageCircle, Phone, Users } from 'lucide-react';
 import type { RoomType, SiteData } from '@/lib/site-api';
 import { money } from '@/lib/format';
 import type { GlgPhoto } from '@/lib/glg-photos';
 import { RoomPlate } from './RoomPlate';
-import { telHref } from './ContactDock';
+import { telHref, zaloHref } from './ContactDock';
+import { SEO_DESCRIPTION } from '@/lib/seo';
 import { Squiggle, Sun, Wave } from './Ornaments';
 
 export function Footer({ site }: { site: SiteData | null }) {
   const h = site?.hotel;
+  const map = site?.site.map_url?.trim();
+  const zalo = zaloHref(site?.site.zalo);
+  // Zalo theo số điện thoại: hiện lại đúng số (0903558855 → 0903 558855) cho dễ đọc
+  const zaloNum = zalo?.match(/zalo\.me\/(\d{9,11})$/)?.[1];
+  const zaloLabel = zaloNum ? (h?.phone && h.phone.replace(/\D/g, '') === zaloNum ? h.phone : zaloNum) : 'Nhắn tin';
   return (
     <footer className="site-footer">
       <Wave className="footer-wave" />
@@ -23,11 +29,7 @@ export function Footer({ site }: { site: SiteData | null }) {
             <Link href="/" className="logo"><span className="logo-mark" aria-hidden><img src="/images/glg/logo.webp" alt="" width={46} height={46} /></span>
               <span className="logo-word"><strong>GLG</strong><small>Hotel &amp; Spa</small></span></Link>
             <p className="footer-line">Sống xanh · An bình · Thịnh vượng</p>
-            <ul>
-              {h?.address && <li><MapPin size={14} aria-hidden /> {h.address}</li>}
-              {h?.phone && <li><Phone size={14} aria-hidden /> <a href={telHref(h.phone)}>{h.phone}</a></li>}
-              {h?.email && <li><Mail size={14} aria-hidden /> <a href={`mailto:${h.email}`}>{h.email}</a></li>}
-            </ul>
+            <p className="footer-about">{SEO_DESCRIPTION}</p>
           </div>
           <div>
             <h2>Khám phá</h2>
@@ -49,10 +51,22 @@ export function Footer({ site }: { site: SiteData | null }) {
               <li><Link href="/lien-he">Liên hệ &amp; vị trí</Link></li>
             </ul>
           </div>
+          <div>
+            <h2>Liên hệ</h2>
+            <ul className="footer-contact">
+              {h?.address && <li><MapPin size={16} aria-hidden />{map
+                ? <a href={map} target="_blank" rel="noopener noreferrer">{h.address}<small>Chỉ đường trên Google Maps</small></a>
+                : <span>{h.address}</span>}</li>}
+              {h?.phone && <li><Phone size={16} aria-hidden /><a href={telHref(h.phone)}>Hotline: <strong>{h.phone}</strong></a></li>}
+              {zalo && <li><MessageCircle size={16} aria-hidden /><a href={zalo} target="_blank" rel="noopener noreferrer">Zalo: <strong>{zaloLabel}</strong></a></li>}
+              {h?.email && <li><Mail size={16} aria-hidden /><a href={`mailto:${h.email}`}>{h.email}</a></li>}
+              {h && <li><Clock size={16} aria-hidden /><span>Nhận phòng từ {h.check_in_time}<br />Trả phòng trước {h.check_out_time}</span></li>}
+            </ul>
+          </div>
         </div>
         <div className="legal">
           <span>© {new Date().getFullYear()} GLG HOTEL &amp; SPA</span>
-          {h && <span>Nhận phòng từ {h.check_in_time} · Trả phòng trước {h.check_out_time}</span>}
+          {h?.address && <span>GLG Hotel Đà Nẵng · {h.address}</span>}
         </div>
       </div>
     </footer>
