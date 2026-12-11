@@ -72,7 +72,7 @@ function autoLayout(floor: Floor, rooms: Room[]) {
   const yBase = yCor + COR + GAP;
   const height = yBase + RH + PAD;
   const box = { map_w: RW, map_h: RH };
-  const baseX = Math.round((colW + (inner - baseW) / 2) / 10) * 10;
+  const baseX = Math.round(colW + (inner - baseW) / 2);
   const out = [
     ...left.map((r, i) => ({ id: r.id, floor_id: floor.id, map_x: PAD, map_y: PAD + i * (RH + GAP), ...box, door_side: 'e', wing: 'left' })),
     ...right.map((r, i) => ({ id: r.id, floor_id: floor.id, map_x: width - PAD - RW, map_y: PAD + i * (RH + GAP), ...box, door_side: 'w', wing: 'right' })),
@@ -131,8 +131,8 @@ function FloorRooms({ data, reload, canManage }: { data: Data; reload: () => voi
   }
   async function deleteRoom(r: Room) {
     if (!window.confirm(`Xóa phòng ${r.number}? Chỉ xóa được khi phòng chưa có bất kỳ giao dịch nào.`)) return;
-    const ok = await run(() => del(`/admin/setup/rooms/${r.id}`).then(() => true), 'Đã xóa phòng');
-    if (ok) { setSelected(null); reload(); }
+    const ok = await run(async () => { await del(`/admin/setup/rooms/${r.id}`); await tidy(r.floor_id, data.rooms.filter(x => x.id !== r.id)); return true; }, 'Đã xóa phòng');
+    if (ok) { setSelected(null); setDraft({}); reload(); }
   }
 
   /** Lưu bố cục chữ U tự xếp cho một tầng (vị trí phòng + hành lang + kích thước sơ đồ). */
@@ -142,6 +142,11 @@ function FloorRooms({ data, reload, canManage }: { data: Data; reload: () => voi
     await put(`/admin/setup/floors/${target.id}`, { name: target.name, level: target.level, map_width: plan.width, map_height: plan.height,
       landmarks: plan.landmarks, layout_confirmed: target.layout_confirmed });
     return true;
+  }
+  /** Sau khi thêm/xóa/ngừng/chuyển phòng: tầng còn là sơ đồ minh họa thì tự xếp lại cho kín, không để ô trống. */
+  async function tidy(floorIdToTidy: number, list: Room[]) {
+    const target = data.floors.find(x => x.id === floorIdToTidy);
+    if (target && !target.layout_confirmed) await saveAuto(target, list.filter(x => x.floor_id === target.id && !x.archived_at));
   }
   async function arrange(target: Floor) {
     if (!window.confirm(`Tự sắp xếp lại ${target.name} theo hình chữ U (cánh trái · đáy · cánh phải), các ô phòng bằng nhau?\nVị trí đang kéo tay và hành lang hiện tại của tầng này sẽ được thay bằng bố cục mới.`)) return;
@@ -192,8 +197,15 @@ function FloorRooms({ data, reload, canManage }: { data: Data; reload: () => voi
         e.preventDefault();
         const body: Record<string, unknown> = formValues(e.currentTarget, ['floor_id', 'room_type_id']);
         if (r) {
-          const saved = await run(() => put<Room>(`/admin/setup/rooms/${r.id}`, body), 'Đã lưu phòng');
-          if (saved !== undefined) { setRoomForm(null); if (saved?.id) { setFloorId(saved.floor_id); setSelected(saved.id); } reload(); }
+          const saved = await run(async () => {
+            const room = await put<Room>(`/admin/setup/rooms/${r.id}`, body);
+            if (room.floor_id !== r.floor_id) {
+              const list = data.rooms.map(x => x.id === r.id ? { ...x, ...room } : x);
+              await tidy(r.floor_id, list); await tidy(room.floor_id, list);
+            }
+            return room;
+          }, 'Đã lưu phòng');
+          if (saved !== undefined) { setDraft({}); setRoomForm(null); if (saved?.id) { setFloorId(saved.floor_id); setSelected(saved.id); } reload(); }
           return;
         }
         const peers = data.rooms.filter(x => x.floor_id === body.floor_id && !x.archived_at);
@@ -257,7 +269,15 @@ function FloorRooms({ data, reload, canManage }: { data: Data; reload: () => voi
           {archiving && <ReasonForm label={archiving.archived_at ? `Sử dụng lại phòng ${archiving.number}` : `Ngừng sử dụng phòng ${archiving.number}`}
             confirm={archiving.archived_at ? 'Sử dụng lại' : 'Ngừng sử dụng'} danger={!archiving.archived_at} busy={busy} onCancel={() => setArchiving(null)}
             extra={!archiving.archived_at ? <p className="small muted">Phòng đã có giao dịch không bị xóa; chỉ ẩn khỏi bán hàng và sơ đồ. Phòng còn đặt phòng từ hôm nay sẽ bị từ chối.</p> : undefined}
-            onSubmit={async reason => { const ok = await run(() => post(`/admin/setup/rooms/${archiving.id}/archive`, { archived: !archiving.archived_at, reason }), 'Đã cập nhật'); if (ok !== undefined) { setArchiving(null); reload(); } }} />}
+            onSubmit={async reason => {
+              const a = archiving, off = !a.archived_at;
+              const ok = await run(async () => {
+                await post(`/admin/setup/rooms/${a.id}/archive`, { archived: off, reason });
+                await tidy(a.floor_id, data.rooms.map(x => x.id === a.id ? { ...x, archived_at: off ? 'now' : null } : x));
+                return true;
+              }, 'Đã cập nhật');
+              if (ok) { setArchiving(null); setSelected(null); setDraft({}); reload(); }
+            }} />}
 
           <div className="mod-split is-floor">
             <div className="stack-sm">
