@@ -42,7 +42,7 @@ export function RoomsSetup() {
 
 // ---------------- Tầng, sơ đồ và phòng của tầng ----------------
 /** Chỗ trống đầu tiên trên sơ đồ cho một ô phòng mới (không đè lên phòng khác; tránh mốc nếu được). */
-function freeSpot(floor: Floor, rooms: Room[], w = 120, h = 90) {
+function freeSpot(floor: Floor, rooms: Room[], w = 120, h = 90): { x: number; y: number } | null {
   const hit = (x: number, y: number, b: { x: number; y: number; w: number; h: number }) => x < b.x + b.w + 10 && x + w + 10 > b.x && y < b.y + b.h + 10 && y + h + 10 > b.y;
   const roomBoxes = rooms.map(r => ({ x: r.map_x, y: r.map_y, w: r.map_w, h: r.map_h }));
   for (const boxes of [[...roomBoxes, ...(floor.landmarks ?? [])], roomBoxes]) {
@@ -50,7 +50,7 @@ function freeSpot(floor: Floor, rooms: Room[], w = 120, h = 90) {
       if (!boxes.some(b => hit(x, y, b))) return { x, y };
     }
   }
-  return { x: 20, y: 20 };
+  return null;
 }
 
 function FloorRooms({ data, reload, canManage }: { data: Data; reload: () => void; canManage: boolean }) {
@@ -135,35 +135,34 @@ function FloorRooms({ data, reload, canManage }: { data: Data; reload: () => voi
 
   const roomFormEl = roomForm && canManage && floor && (() => {
     const r = roomForm === 'new' ? null : roomForm;
-    const spot = r ? { x: r.map_x, y: r.map_y } : freeSpot(floor, rooms);
     return (
-      <form className="inline-form" key={r ? r.id : `new-${floor.id}`} onSubmit={async e => {
+      <form className="inline-form form-dense" key={r ? r.id : `new-${floor.id}`} onSubmit={async e => {
         e.preventDefault();
-        const body = formValues(e.currentTarget, ['floor_id', 'room_type_id', 'map_x', 'map_y', 'map_w', 'map_h', 'sort']);
+        const body: Record<string, unknown> = formValues(e.currentTarget, ['floor_id', 'room_type_id']);
+        if (!r) {
+          // Ô phòng mới giống hệt các phòng sẵn có: ưu tiên phòng cùng loại trên tầng, không có thì phòng bất kỳ của tầng
+          const peers = data.rooms.filter(x => x.floor_id === body.floor_id && !x.archived_at);
+          const like = peers.find(x => x.room_type_id === body.room_type_id) ?? peers[0];
+          const target = data.floors.find(x => x.id === body.floor_id) ?? floor;
+          const w = like?.map_w ?? 120, h = like?.map_h ?? 90;
+          const spot = freeSpot(target, peers, w, h) ?? (like ? { x: like.map_x + 30, y: like.map_y + 30 } : { x: 20, y: 20 });
+          Object.assign(body, { map_x: spot.x, map_y: spot.y, map_w: w, map_h: h, door_side: like?.door_side ?? 's', wing: like?.wing ?? null,
+            sort: Math.max(0, ...peers.map(x => x.sort ?? 0)) + 1 });
+        }
         const saved = await run(() => r ? put<Room>(`/admin/setup/rooms/${r.id}`, body) : post<Room>('/admin/setup/rooms', body), r ? 'Đã lưu phòng' : 'Đã thêm phòng — kéo ô phòng trên sơ đồ để đặt đúng vị trí');
         if (saved !== undefined) { setRoomForm(null); if (saved?.id) { setFloorId(saved.floor_id); setSelected(saved.id); } reload(); }
       }}>
-        <h4>{r ? `Sửa phòng ${r.number}` : `Phòng mới — ${floor.name}`}</h4>
-        <div className="form-grid">
+        <div className="room-add">
+          <strong className="small">{r ? `Sửa phòng ${r.number}` : 'Phòng mới'}</strong>
           <label className="field"><span>Số phòng</span><input className="input" name="number" defaultValue={r?.number} required autoFocus={!r} /></label>
           <label className="field"><span>Loại phòng</span><select className="select" name="room_type_id" defaultValue={r?.room_type_id}>{data.room_types.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
           <label className="field"><span>Tầng</span><select className="select" name="floor_id" defaultValue={r?.floor_id ?? floor.id}>{data.floors.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}</select></label>
-          <label className="field"><span>Dãy</span><select className="select" name="wing" defaultValue={r?.wing ?? ''}><option value="">—</option>{Object.entries(WINGS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
-          <label className="field"><span>Hướng cửa</span><select className="select" name="door_side" defaultValue={r?.door_side ?? 's'}>{Object.entries(DOORS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+          <label className="field room-add-note"><span>Ghi chú</span><input className="input" name="notes" defaultValue={r?.notes ?? ''} placeholder="Không bắt buộc" /></label>
+          <span className="row" style={{ gap: 6 }}><button className="btn btn-primary btn-sm" disabled={busy || !data.room_types.length}>{r ? 'Lưu' : 'Thêm'}</button>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setRoomForm(null)}>Hủy</button></span>
         </div>
-        <label className="field"><span>Ghi chú</span><input className="input" name="notes" defaultValue={r?.notes ?? ''} /></label>
-        <details className="fold">
-          <summary>Vị trí trên sơ đồ & thứ tự (có thể kéo thả trên sơ đồ thay vì nhập số)</summary>
-          <div className="form-grid">
-            <label className="field"><span>X</span><input className="input" type="number" name="map_x" defaultValue={spot.x} min={0} /></label>
-            <label className="field"><span>Y</span><input className="input" type="number" name="map_y" defaultValue={spot.y} min={0} /></label>
-            <label className="field"><span>Rộng</span><input className="input" type="number" name="map_w" defaultValue={r?.map_w ?? 120} min={40} max={600} /></label>
-            <label className="field"><span>Cao</span><input className="input" type="number" name="map_h" defaultValue={r?.map_h ?? 90} min={30} max={600} /></label>
-            <label className="field"><span>Thứ tự</span><input className="input" type="number" name="sort" defaultValue={r?.sort ?? 0} /></label>
-          </div>
-        </details>
+        {!r && <p className="tiny muted">Ô phòng mới có cùng kích thước, hướng cửa với các phòng cùng loại trên tầng và tự nằm vào chỗ trống — chỉ cần kéo tới đúng vị trí rồi bấm “Lưu bố cục”.</p>}
         {!data.room_types.length && <p className="small" style={{ color: 'var(--red-ink)' }}>Chưa có loại phòng — thêm loại phòng ở khung bên dưới trước.</p>}
-        <div className="row"><button className="btn btn-primary btn-sm" disabled={busy || !data.room_types.length}>{r ? 'Lưu phòng' : 'Thêm phòng'}</button><button type="button" className="btn btn-ghost btn-sm" onClick={() => setRoomForm(null)}>Hủy</button></div>
       </form>
     );
   })();
@@ -307,7 +306,7 @@ function RoomTypes({ types, reload, canManage }: { types: RoomType[]; reload: ()
   }
 
   const form = (t: RoomType | null) => (
-    <form className="inline-form" onSubmit={async e => {
+    <form className="inline-form form-dense" onSubmit={async e => {
       e.preventDefault();
       const v = formValues(e.currentTarget, ['area', 'base_adults', 'max_adults', 'max_children', 'max_occupancy', 'max_extra_beds', 'base_rate', 'hourly_rate', 'sort'], ['active', 'public']);
       const body = { ...v, amenities: String(v.amenities ?? '').split(',').map(s => s.trim()).filter(Boolean), images: images.filter(i => i.url) };
@@ -317,45 +316,52 @@ function RoomTypes({ types, reload, canManage }: { types: RoomType[]; reload: ()
       <h4>{t ? `Sửa: ${t.name}` : 'Loại phòng mới'}</h4>
       <div className="form-grid">
         <label className="field"><span>Mã</span><input className="input" name="code" defaultValue={t?.code} required /></label>
-        <label className="field"><span>Tên</span><input className="input" name="name" defaultValue={t?.name} required /></label>
-        <label className="field"><span>Đường dẫn (slug)</span><input className="input" name="slug" defaultValue={t?.slug} pattern="[a-z0-9-]+" required /></label>
+        <label className="field span-2"><span>Tên</span><input className="input" name="name" defaultValue={t?.name} required /></label>
+        <label className="field span-2"><span>Đường dẫn (slug)</span><input className="input" name="slug" defaultValue={t?.slug} pattern="[a-z0-9-]+" required /></label>
         <label className="field"><span>Diện tích (m²)</span><input className="input" type="number" name="area" defaultValue={t?.area} required /></label>
-        <label className="field"><span>Giường</span><input className="input" name="bed" defaultValue={t?.bed ?? ''} placeholder="Chưa có thông tin thì để trống" /></label>
-        <label className="field"><span>Người lớn đã gồm trong giá</span><input className="input" type="number" name="base_adults" defaultValue={t?.base_adults ?? 1} required /></label>
-        <label className="field"><span>Người lớn tối đa</span><input className="input" type="number" name="max_adults" defaultValue={t?.max_adults ?? 2} required /></label>
-        <label className="field"><span>Trẻ em tối đa</span><input className="input" type="number" name="max_children" defaultValue={t?.max_children ?? 0} required /></label>
-        <label className="field"><span>Tổng khách tối đa</span><input className="input" type="number" name="max_occupancy" defaultValue={t?.max_occupancy ?? 2} required /></label>
-        <label className="field"><span>Giường phụ tối đa</span><input className="input" type="number" name="max_extra_beds" defaultValue={t?.max_extra_beds ?? 0} required /></label>
-        <label className="field"><span>Giá cơ sở/đêm (đ)</span><input className="input" type="number" step={1000} name="base_rate" defaultValue={t?.base_rate} required /></label>
+        <label className="field span-2"><span>Giường</span><input className="input" name="bed" defaultValue={t?.bed ?? ''} placeholder="VD: 1 giường đôi" /></label>
+        <label className="field"><span>Giá/đêm (đ)</span><input className="input" type="number" step={1000} name="base_rate" defaultValue={t?.base_rate} required /></label>
         <label className="field"><span>Giá theo giờ (đ)</span><input className="input" type="number" step={1000} name="hourly_rate" defaultValue={t?.hourly_rate ?? ''} /></label>
+        <label className="field"><span>NL trong giá</span><input className="input" type="number" name="base_adults" title="Số người lớn đã gồm trong giá" defaultValue={t?.base_adults ?? 1} required /></label>
+        <label className="field"><span>NL tối đa</span><input className="input" type="number" name="max_adults" title="Người lớn tối đa" defaultValue={t?.max_adults ?? 2} required /></label>
+        <label className="field"><span>Trẻ em tối đa</span><input className="input" type="number" name="max_children" defaultValue={t?.max_children ?? 0} required /></label>
+        <label className="field"><span>Khách tối đa</span><input className="input" type="number" name="max_occupancy" title="Tổng khách tối đa" defaultValue={t?.max_occupancy ?? 2} required /></label>
+        <label className="field"><span>Giường phụ</span><input className="input" type="number" name="max_extra_beds" title="Giường phụ tối đa" defaultValue={t?.max_extra_beds ?? 0} required /></label>
         <label className="field"><span>Thứ tự</span><input className="input" type="number" name="sort" defaultValue={t?.sort ?? 0} /></label>
       </div>
-      <label className="field"><span>Mô tả ngắn</span><input className="input" name="short_description" defaultValue={t?.short_description ?? ''} maxLength={300} /></label>
-      <label className="field"><span>Mô tả chi tiết</span><textarea className="textarea" name="description" defaultValue={t?.description ?? ''} /></label>
-      <label className="field"><span>Tiện nghi (phân tách bằng dấu phẩy)</span><input className="input" name="amenities" defaultValue={(t?.amenities ?? []).join(', ')} /></label>
-      <div className="form-grid">
-        <label className="field"><span>SEO title</span><input className="input" name="seo_title" defaultValue={t?.seo_title ?? ''} /></label>
-        <label className="field"><span>SEO description</span><input className="input" name="seo_description" defaultValue={t?.seo_description ?? ''} maxLength={300} /></label>
+      <div className="web-2col" style={{ gridTemplateColumns: '1fr 1fr' }}>
+        <label className="field"><span>Mô tả ngắn</span><input className="input" name="short_description" defaultValue={t?.short_description ?? ''} maxLength={300} /></label>
+        <label className="field"><span>Tiện nghi (cách nhau bằng dấu phẩy)</span><input className="input" name="amenities" defaultValue={(t?.amenities ?? []).join(', ')} /></label>
       </div>
+      <label className="field"><span>Mô tả chi tiết</span><textarea className="textarea" rows={2} name="description" defaultValue={t?.description ?? ''} /></label>
+      <details className="fold" open={!!(t?.seo_title || t?.seo_description)}>
+        <summary>SEO (tiêu đề & mô tả cho Google) — không bắt buộc</summary>
+        <div className="web-2col">
+          <label className="field"><span>SEO title</span><input className="input" name="seo_title" defaultValue={t?.seo_title ?? ''} /></label>
+          <label className="field"><span>SEO description</span><input className="input" name="seo_description" defaultValue={t?.seo_description ?? ''} maxLength={300} /></label>
+        </div>
+      </details>
       <div className="stack-sm">
-        <strong className="small">Ảnh phòng thực tế (mỗi ảnh cần mô tả alt)</strong>
-        {images.map((im, i) => (
-          <div key={i} className="row">
+        <div className="row"><strong className="small">Ảnh phòng ({images.length})</strong>
+          <label className="btn btn-sm"><ImagePlus size={14} /> {uploading ? 'Đang tải…' : 'Tải ảnh'}
+            <input type="file" accept="image/jpeg,image/png,image/webp" hidden disabled={uploading} onChange={e => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = ''; }} /></label>
+          <span className="tiny muted">JPG/PNG/WebP ≤ 6MB · mỗi ảnh cần mô tả · ảnh đầu là ảnh đại diện</span></div>
+        {images.length > 0 && <div className="rt-images">{images.map((im, i) => (
+          <div key={i} className="rt-image">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={im.url} alt={im.alt || 'Ảnh chưa có mô tả'} className="mod-thumb" />
-            <input className="input grow" value={im.alt} required placeholder="Mô tả ảnh (alt)" onChange={e => setImages(l => l.map((x, j) => j === i ? { ...x, alt: e.target.value } : x))} />
-            <button type="button" className="btn btn-sm btn-ghost" onClick={() => setImages(l => l.filter((_, j) => j !== i))}><Trash2 size={14} /></button>
+            <input className="input" value={im.alt} required placeholder="Mô tả ảnh" aria-label={`Mô tả ảnh ${i + 1}`} onChange={e => setImages(l => l.map((x, j) => j === i ? { ...x, alt: e.target.value } : x))} />
+            <button type="button" className="btn btn-sm btn-ghost" aria-label={`Xóa ảnh ${i + 1}`} onClick={() => setImages(l => l.filter((_, j) => j !== i))}><Trash2 size={14} /></button>
           </div>
-        ))}
-        <label className="btn btn-sm" style={{ width: 'fit-content' }}><ImagePlus size={14} /> {uploading ? 'Đang tải…' : 'Tải ảnh (JPG/PNG/WebP ≤ 6MB)'}
-          <input type="file" accept="image/jpeg,image/png,image/webp" hidden disabled={uploading} onChange={e => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = ''; }} /></label>
+        ))}</div>}
       </div>
       <div className="row">
         <label className="check"><input type="checkbox" name="active" defaultChecked={t?.active ?? true} /> Đang kinh doanh</label>
-        <label className="check"><input type="checkbox" name="public" defaultChecked={t?.public ?? true} /> Hiển thị trên website</label>
+        <label className="check"><input type="checkbox" name="public" defaultChecked={t?.public ?? true} /> Hiện trên website</label>
+        {t && <input className="input grow" style={{ width: 'auto', minWidth: 220 }} name="reason" aria-label="Lý do đổi giá" placeholder="Lý do (nếu đổi giá/đêm) — VD: giá mùa thấp điểm" />}
+        <span className="row" style={{ marginLeft: 'auto', gap: 6 }}><button type="button" className="btn btn-ghost btn-sm" onClick={() => setEdit(null)}>Hủy</button>
+          <button className="btn btn-primary btn-sm" disabled={busy || uploading || images.some(i => !i.alt.trim())}>Lưu</button></span>
       </div>
-      {t && <label className="field"><span>Lý do (khi đổi giá cơ sở)</span><input className="input" name="reason" placeholder="Ví dụ: điều chỉnh giá mùa thấp điểm" /></label>}
-      <div className="row"><button className="btn btn-primary btn-sm" disabled={busy || uploading || images.some(i => !i.alt.trim())}>Lưu</button><button type="button" className="btn btn-ghost btn-sm" onClick={() => setEdit(null)}>Hủy</button></div>
     </form>
   );
 

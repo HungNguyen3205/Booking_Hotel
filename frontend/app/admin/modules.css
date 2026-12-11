@@ -42,6 +42,18 @@
 .mark-head { font-size: 12px; font-weight: 600; color: var(--ink-soft); }
 @media (max-width: 760px) { .mark-row { grid-template-columns: 1fr 1fr; } .mark-head { display: none; } }
 .list-item.is-stack { display: grid; gap: 6px; justify-content: stretch; }
+/* Form dày: ô thấp hơn, nhiều cột hơn */
+.form-dense { gap: 8px; padding: 12px; }
+.form-dense .form-grid { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px 10px; }
+.form-dense .span-2 { grid-column: span 2; }
+.form-dense .input, .form-dense .select { min-height: 34px; padding: 5px 9px; }
+.form-dense .textarea { min-height: 0; padding: 6px 9px; }
+.form-dense .field > span { font-size: 12px; }
+.rt-images { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 6px 12px; }
+.rt-image { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.room-add { display: grid; grid-template-columns: auto 110px minmax(130px, 180px) minmax(110px, 150px) minmax(140px, 1fr) auto; gap: 10px; align-items: end; }
+.room-add > strong { align-self: center; }
+@media (max-width: 900px) { .room-add { grid-template-columns: 1fr 1fr; } .room-add > strong, .room-add-note { grid-column: 1 / -1; } }
 .web-sec { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line); }
 .web-sec h3 { margin: 0; font-size: 14px; font-weight: 700; }
 .web-2col { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 12px; }
