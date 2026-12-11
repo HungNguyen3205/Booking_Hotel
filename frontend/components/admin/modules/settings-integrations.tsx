@@ -7,6 +7,7 @@ import { get, put } from '@/lib/api';
 import { dateTimeVN } from '@/lib/format';
 import { formValues } from './common';
 import { SaveCard, useSettings } from './settings-hotel';
+import { SePaySetup } from './settings-sepay';
 
 type Integration = { key: string; name: string; status: 'active' | 'not_configured' | 'pending_provider' | 'manual'; detail: string };
 type Method = { code: string; name: string; type: string; active: boolean; sort: number };
@@ -42,6 +43,8 @@ export function IntegrationsSetup() {
             </div>))}</div>
         )}
       </div>
+
+      <SePaySetup onChanged={() => ints.reload(true)} />
 
       <div className="grid-2">
         {s.loading ? <Loading /> : s.error || !s.data ? <ErrorState error={s.error} onRetry={s.reload} /> : (

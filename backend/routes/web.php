@@ -25,6 +25,7 @@ Route::prefix('api')->group(function () {
     Route::post('/login', [Auth::class, 'login'])->middleware('throttle:login');
     Route::post('/logout', [Auth::class, 'logout'])->middleware('auth');
     Route::get('/media/{file}', [Webhooks::class, 'media']);
+    Route::post('/webhooks/payments/sepay', [Webhooks::class, 'sepay'])->middleware('throttle:webhook');   // khai báo trước route {provider}
     Route::post('/webhooks/payments/{provider}', [Webhooks::class, 'payment'])->middleware('throttle:webhook');
 
     // ---------- Website công khai ----------
@@ -224,6 +225,8 @@ Route::prefix('api')->group(function () {
             Route::put('/setup/property', [Setup::class, 'updateProperty']);
             Route::put('/setup/settings/{group}', [Setup::class, 'updateSettings'])->where('group', '[a-z_]+');
             Route::get('/setup/integrations', [Setup::class, 'integrations']);
+            Route::get('/setup/sepay', [Setup::class, 'sepay']);
+            Route::put('/setup/sepay', [Setup::class, 'updateSepay']);
             Route::get('/setup/notifications', [Setup::class, 'notifications']);
             Route::get('/setup/backups', [Setup::class, 'backups']);
             Route::put('/setup/payment-methods/{code}', [Setup::class, 'savePaymentMethod'])->where('code', '[a-z0-9_]+');

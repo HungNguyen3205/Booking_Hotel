@@ -6,6 +6,11 @@
  */
 return [
     'payment_webhook_secret' => env('PAYMENT_WEBHOOK_SECRET', ''),
+    // SePay (sepay.vn): khóa của webhook tạo ở my.sepay.vn → Webhooks. Điền một trong hai (hoặc cả hai); để trống cả hai = tắt.
+    'sepay' => [
+        'api_key' => env('SEPAY_API_KEY', ''),                 // kiểu "API Key": header Authorization: Apikey <khóa>
+        'webhook_secret' => env('SEPAY_WEBHOOK_SECRET', ''),   // kiểu "HMAC-SHA256": header X-SePay-Signature
+    ],
 
     // Ảnh mặc định theo nhóm dịch vụ (ảnh có giấy phép tự do, xem frontend/public/images/services/credits.json).
     // Dịch vụ không có ảnh riêng sẽ dùng ảnh của nhóm; "other" dùng ảnh thật của khách sạn.

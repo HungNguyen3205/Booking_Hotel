@@ -36,16 +36,79 @@ class WebhookController extends Controller
         $data = $request->validate(['event_id' => 'required|string|max:120', 'transaction_id' => 'required|string|max:120',
             'amount' => 'required|integer|min:1', 'content' => 'required|string|max:500', 'paid_at' => 'nullable|date']);
 
+        return response()->json(['result' => $this->record($provider, $data, $folios)], 200);
+    }
+
+    /**
+     * SePay (sepay.vn) báo có khi tài khoản ngân hàng nhận tiền — theo tài liệu docs.sepay.vn/tich-hop-webhooks.html.
+     *
+     * Xác thực (chọn khi tạo webhook ở my.sepay.vn; khóa nhập ở Cấu hình → Thanh toán & tích hợp, hoặc trong backend/.env):
+     *   - HMAC-SHA256: X-SePay-Signature: sha256=hex(HMAC("{timestamp}.{raw body}", SEPAY_WEBHOOK_SECRET)), X-SePay-Timestamp (lệch tối đa 5 phút)
+     *   - API Key:     Authorization: Apikey SEPAY_API_KEY
+     * Có khai báo khóa nào thì bắt buộc đúng khóa đó. SePay chỉ coi là thành công khi nhận HTTP 200/201 kèm {"success": true}.
+     * Chống ghi trùng theo `id` giao dịch của SePay (không đổi giữa các lần gửi lại).
+     */
+    public function sepay(Request $request, FolioService $folios)
+    {
+        $keys = \App\Services\SePay::keys(Context::propertyId());
+        $hmac = $keys['webhook_secret'];
+        $apiKey = $keys['api_key'];
+        abort_if($hmac === '' && $apiKey === '', 503, 'SePay chưa được cấu hình.');
+        if ($hmac !== '') {
+            $ts = (string) $request->header('X-SePay-Timestamp', '');
+            $sig = strtolower((string) $request->header('X-SePay-Signature', ''));
+            $expected = 'sha256='.hash_hmac('sha256', $ts.'.'.$request->getContent(), $hmac);
+            abort_unless(ctype_digit($ts) && abs(time() - (int) $ts) <= 300 && hash_equals($expected, $sig), 401, 'Chữ ký SePay không hợp lệ.');
+        }
+        if ($apiKey !== '') {
+            abort_unless(hash_equals('Apikey '.$apiKey, trim((string) $request->header('Authorization', ''))), 401, 'API Key SePay không hợp lệ.');
+        }
+
+        $d = $request->validate(['id' => 'required|integer|min:0', 'transferType' => 'required|in:in,out', 'transferAmount' => 'required|integer|min:0',
+            'content' => 'nullable|string|max:1000', 'code' => 'nullable|string|max:120', 'description' => 'nullable|string|max:2000',
+            'transactionDate' => 'nullable|date_format:Y-m-d H:i:s', 'referenceCode' => 'nullable|string|max:120', 'gateway' => 'nullable|string|max:120',
+            'accountNumber' => 'nullable|string|max:40']);
+        // Tiền ra, hoặc giao dịch "Gửi thử" của SePay (id = 0): xác nhận đã nhận nhưng không ghi sổ
+        if ($d['transferType'] !== 'in' || $d['transferAmount'] < 1 || $d['id'] === 0) {
+            return response()->json(['success' => true, 'result' => 'ignored'], 200);
+        }
+        $result = $this->record('sepay', [
+            'event_id' => (string) $d['id'], 'transaction_id' => (string) $d['id'], 'amount' => $d['transferAmount'],
+            // Mã SePay tách được (nếu có) đặt trước nội dung gốc để dò mã đặt phòng
+            'content' => mb_substr(trim(($d['code'] ?? '').' '.($d['content'] ?? '').' '.($d['description'] ?? '')), 0, 500) ?: '(không có nội dung)',
+            // Giờ SePay gửi là giờ Việt Nam
+            'paid_at' => isset($d['transactionDate']) ? \Carbon\Carbon::parse($d['transactionDate'], 'Asia/Ho_Chi_Minh')->toIso8601String() : null,
+            'reference' => ($d['referenceCode'] ?? '') ?: null, 'gateway' => $d['gateway'] ?? null,
+        ], $folios);
+        return response()->json(['success' => true, 'result' => $result], 200);
+    }
+
+    /** Ghi nhận một giao dịch báo có đã chuẩn hóa. Trả về: recorded | unmatched | duplicate | duplicate_transaction. */
+    private function record(string $provider, array $data, FolioService $folios): string
+    {
         try {
             $event = WebhookEvent::create(['provider' => $provider, 'event_id' => $data['event_id'], 'payload' => $data]);
         } catch (QueryException $e) {
             if (app(AvailabilityService::class)->isUniqueViolation($e)) {
-                return response()->json(['result' => 'duplicate'], 200);
+                return 'duplicate';
             }
             throw $e;
         }
 
-        $result = DB::transaction(function () use ($data, $provider, $event, $folios) {
+        try {
+            $result = $this->apply($provider, $data, $event, $folios);
+        } catch (\Throwable $e) {
+            // Ghi sổ lỗi giữa chừng: bỏ dấu "đã nhận" để lần gửi lại của nhà cung cấp được xử lý, không bị coi là trùng
+            $event->delete();
+            throw $e;
+        }
+        $event->update(['result' => $result, 'processed_at' => now()]);
+        return $result;
+    }
+
+    private function apply(string $provider, array $data, WebhookEvent $event, FolioService $folios): string
+    {
+        return DB::transaction(function () use ($data, $provider, $event, $folios) {
             if (Payment::where('provider', $provider)->where('external_id', $data['transaction_id'])->exists()) return 'duplicate_transaction';
             $booking = null;
             $content = strtoupper($data['content']);
@@ -63,7 +126,7 @@ class WebhookController extends Controller
             $kind = in_array($booking->status, ['hold', 'confirmed'], true) ? 'deposit' : 'payment';
             $payment = Payment::create(['booking_id' => $booking->id, 'folio_id' => $folio->id, 'customer_id' => $booking->customer_id,
                 'kind' => $kind, 'method' => $method, 'amount' => $data['amount'], 'status' => 'completed', 'provider' => $provider,
-                'external_id' => $data['transaction_id'], 'reference' => $data['transaction_id'], 'note' => 'Webhook: '.mb_substr($data['content'], 0, 200),
+                'external_id' => $data['transaction_id'], 'reference' => $data['reference'] ?? $data['transaction_id'], 'note' => 'Webhook: '.mb_substr($data['content'], 0, 200),
                 'paid_at' => isset($data['paid_at']) ? \Carbon\Carbon::parse($data['paid_at']) : now()]);
             $payment->update(['receipt_no' => 'PT-'.now()->format('ymd').'-'.str_pad((string) $payment->id, 6, '0', STR_PAD_LEFT)]);
             if ($booking->status === 'hold') {
@@ -72,8 +135,6 @@ class WebhookController extends Controller
             Audit::log('payment.webhook', $booking, 'Nhận '.number_format($data['amount'], 0, ',', '.')."đ qua $provider", null, ['event' => $event->id]);
             return 'recorded';
         });
-        $event->update(['result' => $result, 'processed_at' => now()]);
-        return response()->json(['result' => $result], 200);
     }
 
     public function media(string $file)

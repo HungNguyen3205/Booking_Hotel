@@ -268,6 +268,86 @@ class OperationsTest extends TestCase
         $this->assertSame('confirmed', $a->refresh()->status);
     }
 
+    public function test_sepay_webhook_records_incoming_transfer_once(): void
+    {
+        $a = $this->bookingOf($this->book(['room_type_id' => $this->type('DBL')->id, 'check_in' => $this->day(1), 'check_out' => $this->day(2)], ['status' => 'hold']));
+        // Định dạng theo tài liệu SePay (docs.sepay.vn/tich-hop-webhooks.html)
+        $tx = ['id' => 92704, 'gateway' => 'Vietcombank', 'transactionDate' => '2026-12-11 11:08:33', 'accountNumber' => '1017588888', 'subAccount' => '',
+            'code' => null, 'content' => "{$a->code} coc phong", 'transferType' => 'in', 'description' => 'NGUYEN VAN A chuyen tien',
+            'transferAmount' => 135000, 'accumulated' => 105000000, 'referenceCode' => 'FT24012345678'];
+        $send = fn (array $body, array $headers) => $this->call('POST', '/api/webhooks/payments/sepay', [], [], [],
+            ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json'] + $headers, json_encode($body));
+
+        // Chưa khai báo khóa: tắt
+        config(['hotel.sepay.api_key' => '', 'hotel.sepay.webhook_secret' => '']);
+        $send($tx, [])->assertStatus(503);
+
+        // Kiểu API Key
+        config(['hotel.sepay.api_key' => 'sepay-key-123']);
+        $send($tx, [])->assertStatus(401);
+        $send($tx, ['HTTP_AUTHORIZATION' => 'Apikey sai'])->assertStatus(401);
+        $ok = ['HTTP_AUTHORIZATION' => 'Apikey sepay-key-123'];
+        $send(['id' => 0] + $tx, $ok)->assertOk()->assertJsonPath('success', true)->assertJsonPath('result', 'ignored');           // "Gửi thử"
+        $send(['id' => 5, 'transferType' => 'out'] + $tx, $ok)->assertOk()->assertJsonPath('result', 'ignored');                 // tiền ra
+        $send($tx, $ok)->assertOk()->assertJsonPath('success', true)->assertJsonPath('result', 'recorded');
+        $send($tx, $ok)->assertOk()->assertJsonPath('success', true)->assertJsonPath('result', 'duplicate');                     // SePay gửi lại
+        $send(['id' => 92705, 'content' => 'chuyen tien khong ma'] + $tx, $ok)->assertOk()->assertJsonPath('result', 'unmatched');
+
+        $p = Payment::where('booking_id', $a->id)->where('status', 'completed')->get();
+        $this->assertCount(1, $p);
+        $this->assertSame(135000, (int) $p[0]->amount);
+        $this->assertSame('sepay', $p[0]->provider);
+        $this->assertSame('92704', $p[0]->external_id);
+        $this->assertSame('FT24012345678', $p[0]->reference);
+        $this->assertSame('confirmed', $a->refresh()->status);
+
+        // Kiểu HMAC-SHA256: ký "{timestamp}.{raw body}"
+        config(['hotel.sepay.api_key' => '', 'hotel.sepay.webhook_secret' => 'hmac-secret']);
+        $b = $this->bookingOf($this->book(['room_type_id' => $this->type('SGL')->id, 'check_in' => $this->day(3), 'check_out' => $this->day(4)], ['status' => 'hold']));
+        $tx2 = ['id' => 92800, 'content' => "CK {$b->code}", 'transferAmount' => 100000] + $tx;
+        $sign = fn (array $body, int $ts) => ['HTTP_X_SEPAY_TIMESTAMP' => (string) $ts, 'HTTP_X_SEPAY_SIGNATURE' => 'sha256='.hash_hmac('sha256', $ts.'.'.json_encode($body), 'hmac-secret')];
+        $send($tx2, $ok)->assertStatus(401);                                                    // API Key không thay được chữ ký
+        $send($tx2, ['HTTP_X_SEPAY_TIMESTAMP' => (string) time(), 'HTTP_X_SEPAY_SIGNATURE' => 'sha256=00'])->assertStatus(401);
+        $send($tx2, $sign($tx2, time() - 3600))->assertStatus(401);                             // chữ ký cũ (phát lại)
+        $send($tx2, $sign($tx2, time()))->assertOk()->assertJsonPath('result', 'recorded');
+        $this->assertSame(1, Payment::where('booking_id', $b->id)->where('provider', 'sepay')->count());
+    }
+
+    public function test_sepay_keys_are_managed_in_admin_and_never_exposed(): void
+    {
+        config(['hotel.sepay.api_key' => '', 'hotel.sepay.webhook_secret' => '']);
+        $rec = $this->staff('receptionist');
+        $this->actingAs($rec)->getJson('/api/admin/setup/sepay')->assertStatus(403);
+        $this->actingAs($rec)->putJson('/api/admin/setup/sepay', ['api_key' => 'khoa-bi-mat-9876'])->assertStatus(403);
+        $this->actingAs($this->owner)->getJson('/api/admin/setup/sepay')->assertOk()->assertJsonPath('configured', false)->assertJsonPath('api_key.set', false);
+        $this->actingAs($this->owner)->putJson('/api/admin/setup/sepay', [])->assertStatus(422);
+
+        $res = $this->actingAs($this->owner)->putJson('/api/admin/setup/sepay', ['api_key' => 'khoa-bi-mat-9876'])->assertOk()
+            ->assertJsonPath('configured', true)->assertJsonPath('api_key.hint', '••••9876')->assertJsonPath('api_key.source', 'admin')->assertJsonPath('webhook_secret.set', false);
+        // Khóa đầy đủ không xuất hiện ở bất kỳ API quản trị nào, và được lưu mã hóa
+        $this->assertStringNotContainsString('khoa-bi-mat-9876', $res->getContent());
+        $this->assertStringNotContainsString('khoa-bi-mat-9876', $this->actingAs($this->owner)->getJson('/api/admin/setup/settings')->assertOk()->getContent());
+        $this->assertStringNotContainsString('khoa-bi-mat-9876', (string) \DB::table('settings')->where('key', 'sepay')->value('value'));
+        $this->assertStringNotContainsString('khoa-bi-mat-9876', (string) \DB::table('audit_logs')->get()->toJson());
+        $this->actingAs($this->owner)->putJson('/api/admin/setup/settings/sepay', ['api_key' => 'x'])->assertStatus(404);
+
+        // Webhook dùng đúng khóa vừa nhập
+        $a = $this->bookingOf($this->book(['room_type_id' => $this->type('DBL')->id, 'check_in' => $this->day(1), 'check_out' => $this->day(2)], ['status' => 'hold']));
+        $body = json_encode(['id' => 777, 'transferType' => 'in', 'transferAmount' => 135000, 'content' => $a->code]);
+        $send = fn (string $key) => $this->call('POST', '/api/webhooks/payments/sepay', [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json', 'HTTP_AUTHORIZATION' => "Apikey $key"], $body);
+        auth()->logout();
+        $send('khoa-sai-00000000')->assertStatus(401);
+        $send('khoa-bi-mat-9876')->assertOk()->assertJsonPath('result', 'recorded');
+
+        // Đổi sang khóa khác: khóa cũ hết hiệu lực; xóa khóa: SePay tắt
+        $this->actingAs($this->owner)->putJson('/api/admin/setup/sepay', ['api_key' => 'khoa-moi-12345678'])->assertOk()->assertJsonPath('api_key.hint', '••••5678');
+        auth()->logout();
+        $send('khoa-bi-mat-9876')->assertStatus(401);
+        $this->actingAs($this->owner)->putJson('/api/admin/setup/sepay', ['clear' => ['api_key']])->assertOk()->assertJsonPath('configured', false);
+        auth()->logout();
+        $send('khoa-moi-12345678')->assertStatus(503);
+    }
+
     public function test_guest_transfer_claim_is_not_counted_as_paid(): void
     {
         $res = $this->publicBooking();

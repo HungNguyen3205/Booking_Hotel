@@ -15,6 +15,7 @@ use App\Services\Audit;
 use App\Services\Context;
 use App\Services\NotificationService;
 use App\Services\RoomBlockService;
+use App\Services\SePay;
 use App\Services\Settings;
 use App\Services\VietQr;
 use Illuminate\Http\Request;
@@ -79,6 +80,29 @@ class SetupController extends Controller
         return $value;
     }
 
+    /** Khóa webhook SePay: chỉ trả trạng thái và 4 ký tự cuối, không bao giờ trả khóa đầy đủ. */
+    public function sepay()
+    {
+        return ['webhook_url' => url('/api/webhooks/payments/sepay'), 'configured' => SePay::configured()] + SePay::describe();
+    }
+
+    /** Nhập/đổi/xóa khóa SePay. Bỏ trống một ô = giữ nguyên khóa đang dùng; muốn xóa thì gửi tên ô trong `clear`. */
+    public function updateSepay(Request $request)
+    {
+        $d = $request->validate(['api_key' => 'nullable|string|min:8|max:200', 'webhook_secret' => 'nullable|string|min:8|max:200',
+            'clear' => 'nullable|array', 'clear.*' => 'in:api_key,webhook_secret']);
+        $values = [];
+        $changed = [];
+        foreach (SePay::FIELDS as $f) {
+            if (in_array($f, $d['clear'] ?? [], true)) { $values[$f] = ''; $changed[] = "xóa $f"; }
+            elseif (!empty($d[$f])) { $values[$f] = trim($d[$f]); $changed[] = "đổi $f"; }
+        }
+        abort_if(!$values, 422, 'Chưa nhập khóa nào để lưu.');
+        SePay::save($values);
+        Audit::log('settings.sepay', null, 'Cập nhật khóa SePay ('.implode(', ', $changed).')');
+        return $this->sepay();
+    }
+
     /** Trạng thái tích hợp: chỉ báo "đang hoạt động" khi có cấu hình thật. */
     public function integrations()
     {
@@ -88,6 +112,10 @@ class SetupController extends Controller
                 'detail' => 'Tạo mã QR cục bộ theo tài khoản ngân hàng. Tiền về chỉ được ghi nhận khi đối soát hoặc có webhook ngân hàng.'],
             ['key' => 'bank_webhook', 'name' => 'Webhook báo có ngân hàng', 'status' => config('hotel.payment_webhook_secret') ? 'active' : 'not_configured',
                 'detail' => 'Đặt PAYMENT_WEBHOOK_SECRET trong .env và khai báo URL /api/webhooks/payments/{provider} ở nhà cung cấp.'],
+            ['key' => 'sepay', 'name' => 'SePay — tự ghi nhận chuyển khoản', 'status' => SePay::configured() ? 'active' : 'not_configured',
+                'detail' => SePay::configured()
+                    ? 'Đã có khóa SePay: tiền vào có mã đặt phòng trong nội dung sẽ tự ghi thành khoản thu.'
+                    : 'Tạo webhook ở my.sepay.vn rồi nhập khóa ở khung “SePay” bên dưới.'],
             ['key' => 'email', 'name' => 'Email xác nhận đặt phòng', 'status' => NotificationService::emailConfigured() ? 'active' : 'not_configured',
                 'detail' => "MAIL_MAILER hiện tại: $mailer. Cần SMTP thật và bật trong cấu hình thông báo."],
             ['key' => 'zalo', 'name' => 'Zalo OA', 'status' => 'pending_provider', 'detail' => 'Chưa có thông tin Zalo OA. Tin nhắn được ghi vào hàng đợi với trạng thái "chưa cấu hình".'],
