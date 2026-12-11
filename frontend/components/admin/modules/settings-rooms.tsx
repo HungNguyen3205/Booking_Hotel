@@ -1,7 +1,7 @@
 'use client';
 
 import { PointerEvent as RPointerEvent, useMemo, useRef, useState } from 'react';
-import { Archive, ArchiveRestore, ImagePlus, Pencil, Plus, Save, Trash2, Undo2, Wrench } from 'lucide-react';
+import { Archive, ArchiveRestore, ImagePlus, Pencil, Plus, Save, Trash2, Undo2, Wrench, X } from 'lucide-react';
 import { useSession } from '@/components/admin/session';
 import { AvailabilityBadge } from '@/components/admin/badges';
 import { Empty, ErrorState, Loading, Notice, useAction, useLoad } from '@/components/ui';
@@ -33,30 +33,46 @@ export function RoomsSetup() {
   const reload = () => d.reload(true);
   return (
     <div className="mod-section">
-      <FloorsAndLayout data={d.data} reload={reload} canManage={can('rooms.manage')} />
+      <FloorRooms data={d.data} reload={reload} canManage={can('rooms.manage')} />
       <RoomTypes types={d.data.room_types} reload={reload} canManage={can('rooms.manage')} />
-      <Rooms data={d.data} reload={reload} canManage={can('rooms.manage')} />
       <Blocks data={d.data} reload={reload} canManage={can('maintenance.manage')} />
     </div>
   );
 }
 
-// ---------------- Tầng + sơ đồ ----------------
-function FloorsAndLayout({ data, reload, canManage }: { data: Data; reload: () => void; canManage: boolean }) {
+// ---------------- Tầng, sơ đồ và phòng của tầng ----------------
+/** Chỗ trống đầu tiên trên sơ đồ cho một ô phòng mới (không đè lên phòng khác; tránh mốc nếu được). */
+function freeSpot(floor: Floor, rooms: Room[], w = 120, h = 90) {
+  const hit = (x: number, y: number, b: { x: number; y: number; w: number; h: number }) => x < b.x + b.w + 10 && x + w + 10 > b.x && y < b.y + b.h + 10 && y + h + 10 > b.y;
+  const roomBoxes = rooms.map(r => ({ x: r.map_x, y: r.map_y, w: r.map_w, h: r.map_h }));
+  for (const boxes of [[...roomBoxes, ...(floor.landmarks ?? [])], roomBoxes]) {
+    for (let y = 20; y + h <= floor.map_height - 10; y += 10) for (let x = 20; x + w <= floor.map_width - 10; x += 10) {
+      if (!boxes.some(b => hit(x, y, b))) return { x, y };
+    }
+  }
+  return { x: 20, y: 20 };
+}
+
+function FloorRooms({ data, reload, canManage }: { data: Data; reload: () => void; canManage: boolean }) {
   const { busy, run } = useAction();
   const [floorId, setFloorId] = useState<number | null>(data.floors[0]?.id ?? null);
-  const floor = data.floors.find(f => f.id === floorId) ?? null;
+  const floor = data.floors.find(f => f.id === floorId) ?? data.floors[0] ?? null;
   const [editFloor, setEditFloor] = useState<Floor | 'new' | null>(null);
   const [marks, setMarks] = useState<Landmark[]>([]);
   const [draft, setDraft] = useState<Record<number, Partial<Room>>>({});
   const [selected, setSelected] = useState<number | null>(null);
+  const [roomForm, setRoomForm] = useState<Room | 'new' | null>(null);
+  const [archiving, setArchiving] = useState<Room | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const drag = useRef<{ id: number; dx: number; dy: number } | null>(null);
 
-  const rooms = useMemo(() => data.rooms.filter(r => r.floor_id === floorId && !r.archived_at).map(r => ({ ...r, ...draft[r.id] })), [data.rooms, floorId, draft]);
+  const floorRooms = useMemo(() => data.rooms.filter(r => r.floor_id === floor?.id), [data.rooms, floor?.id]);
+  const rooms = useMemo(() => floorRooms.filter(r => !r.archived_at).map(r => ({ ...r, ...draft[r.id] })), [floorRooms, draft]);
+  const archivedCount = floorRooms.length - rooms.length;
   const sel = rooms.find(r => r.id === selected);
   const dirty = Object.keys(draft).length > 0;
   const setRoom = (id: number, patch: Partial<Room>) => setDraft(d => ({ ...d, [id]: { ...d[id], ...patch } }));
+  const countOn = (id: number) => data.rooms.filter(r => r.floor_id === id && !r.archived_at).length;
 
   const toSvg = (e: RPointerEvent) => {
     const svg = svgRef.current!;
@@ -66,21 +82,123 @@ function FloorsAndLayout({ data, reload, canManage }: { data: Data; reload: () =
   };
   const snap = (v: number) => Math.max(0, Math.round(v / 10) * 10);
 
-  function openFloorEditor(f: Floor | 'new') { setEditFloor(f); setMarks(f === 'new' ? [] : (f.landmarks ?? []).map(m => ({ ...m }))); }
+  function pickFloor(id: number) { setFloorId(id); setSelected(null); setRoomForm(null); setArchiving(null); setEditFloor(null); }
+  function openFloorEditor(f: Floor | 'new') { setRoomForm(null); setArchiving(null); setEditFloor(f); setMarks(f === 'new' ? [] : (f.landmarks ?? []).map(m => ({ ...m }))); }
+  function openRoomForm(r: Room | 'new') { setEditFloor(null); setArchiving(null); setRoomForm(r); }
+
+  async function deleteFloor(f: Floor) {
+    if (!window.confirm(`Xóa ${f.name}? Chỉ xóa được khi tầng không còn phòng nào (kể cả phòng đã ngừng sử dụng).`)) return;
+    const ok = await run(() => del(`/admin/setup/floors/${f.id}`).then(() => true), 'Đã xóa tầng');
+    if (ok) { setEditFloor(null); setSelected(null); setFloorId(data.floors.find(x => x.id !== f.id)?.id ?? null); reload(); }
+  }
+  async function deleteRoom(r: Room) {
+    if (!window.confirm(`Xóa phòng ${r.number}? Chỉ xóa được khi phòng chưa có bất kỳ giao dịch nào.`)) return;
+    const ok = await run(() => del(`/admin/setup/rooms/${r.id}`).then(() => true), 'Đã xóa phòng');
+    if (ok) { setSelected(null); reload(); }
+  }
+
+  const floorForm = editFloor && canManage && (
+    <form className="inline-form" key={editFloor === 'new' ? 'new' : editFloor.id} onSubmit={async e => {
+      e.preventDefault();
+      const body = { ...formValues(e.currentTarget, ['level', 'map_width', 'map_height'], ['layout_confirmed']), landmarks: marks };
+      const saved = await run(() => editFloor === 'new' ? post<Floor>('/admin/setup/floors', body) : put<Floor>(`/admin/setup/floors/${editFloor.id}`, body), 'Đã lưu tầng');
+      if (saved !== undefined) { setEditFloor(null); if (saved?.id) setFloorId(saved.id); reload(); }
+    }}>
+      <h4>{editFloor === 'new' ? 'Tầng mới' : `Sửa ${editFloor.name}`}</h4>
+      <div className="form-grid">
+        <label className="field"><span>Tên</span><input className="input" name="name" placeholder="Ví dụ: Tầng 5" defaultValue={editFloor === 'new' ? '' : editFloor.name} required /></label>
+        <label className="field"><span>Số tầng</span><input className="input" type="number" name="level" defaultValue={editFloor === 'new' ? '' : editFloor.level} required /></label>
+        <label className="field"><span>Chiều rộng sơ đồ</span><input className="input" type="number" name="map_width" defaultValue={editFloor === 'new' ? 1000 : editFloor.map_width} required /></label>
+        <label className="field"><span>Chiều cao sơ đồ</span><input className="input" type="number" name="map_height" defaultValue={editFloor === 'new' ? 640 : editFloor.map_height} required /></label>
+      </div>
+      <label className="check"><input type="checkbox" name="layout_confirmed" defaultChecked={editFloor !== 'new' && editFloor.layout_confirmed} /> Đã khớp mặt bằng thực tế (bỏ nhãn “minh họa”)</label>
+      <details className="fold" open={marks.length > 0 && editFloor !== 'new'}>
+        <summary>Mốc định hướng trên sơ đồ ({marks.length}) — cầu thang, thang máy, lối vào, hành lang…</summary>
+        <div className="stack-sm">
+          {marks.length > 0 && <div className="mark-row mark-head" aria-hidden><span>Loại</span><span>Nhãn</span><span>X</span><span>Y</span><span>Rộng</span><span>Cao</span><span /></div>}
+          {marks.map((m, i) => (
+            <div key={i} className="mark-row">
+              <select className="select" value={m.type} aria-label="Loại mốc" onChange={e => setMarks(l => l.map((x, j) => j === i ? { ...x, type: e.target.value } : x))}>
+                {Object.entries(LANDMARK_TYPES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+              <input className="input" value={m.label} placeholder="Nhãn" aria-label="Nhãn" onChange={e => setMarks(l => l.map((x, j) => j === i ? { ...x, label: e.target.value } : x))} />
+              {(['x', 'y', 'w', 'h'] as const).map(k => <input key={k} className="input" type="number" aria-label={{ x: 'X', y: 'Y', w: 'Rộng', h: 'Cao' }[k]} value={m[k]}
+                onChange={e => setMarks(l => l.map((x, j) => j === i ? { ...x, [k]: Number(e.target.value) } : x))} />)}
+              <button type="button" className="btn btn-sm btn-ghost" aria-label="Xóa mốc" onClick={() => setMarks(l => l.filter((_, j) => j !== i))}><Trash2 size={14} /></button>
+            </div>
+          ))}
+          <div><button type="button" className="btn btn-sm" onClick={() => setMarks(l => [...l, { type: 'stairs', label: 'Cầu thang', x: 20, y: 20, w: 100, h: 80 }])}><Plus size={14} /> Thêm mốc</button></div>
+        </div>
+      </details>
+      <div className="row"><button className="btn btn-primary btn-sm" disabled={busy}>Lưu tầng</button><button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditFloor(null)}>Hủy</button></div>
+    </form>
+  );
+
+  const roomFormEl = roomForm && canManage && floor && (() => {
+    const r = roomForm === 'new' ? null : roomForm;
+    const spot = r ? { x: r.map_x, y: r.map_y } : freeSpot(floor, rooms);
+    return (
+      <form className="inline-form" key={r ? r.id : `new-${floor.id}`} onSubmit={async e => {
+        e.preventDefault();
+        const body = formValues(e.currentTarget, ['floor_id', 'room_type_id', 'map_x', 'map_y', 'map_w', 'map_h', 'sort']);
+        const saved = await run(() => r ? put<Room>(`/admin/setup/rooms/${r.id}`, body) : post<Room>('/admin/setup/rooms', body), r ? 'Đã lưu phòng' : 'Đã thêm phòng — kéo ô phòng trên sơ đồ để đặt đúng vị trí');
+        if (saved !== undefined) { setRoomForm(null); if (saved?.id) { setFloorId(saved.floor_id); setSelected(saved.id); } reload(); }
+      }}>
+        <h4>{r ? `Sửa phòng ${r.number}` : `Phòng mới — ${floor.name}`}</h4>
+        <div className="form-grid">
+          <label className="field"><span>Số phòng</span><input className="input" name="number" defaultValue={r?.number} required autoFocus={!r} /></label>
+          <label className="field"><span>Loại phòng</span><select className="select" name="room_type_id" defaultValue={r?.room_type_id}>{data.room_types.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+          <label className="field"><span>Tầng</span><select className="select" name="floor_id" defaultValue={r?.floor_id ?? floor.id}>{data.floors.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}</select></label>
+          <label className="field"><span>Dãy</span><select className="select" name="wing" defaultValue={r?.wing ?? ''}><option value="">—</option>{Object.entries(WINGS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+          <label className="field"><span>Hướng cửa</span><select className="select" name="door_side" defaultValue={r?.door_side ?? 's'}>{Object.entries(DOORS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+        </div>
+        <label className="field"><span>Ghi chú</span><input className="input" name="notes" defaultValue={r?.notes ?? ''} /></label>
+        <details className="fold">
+          <summary>Vị trí trên sơ đồ & thứ tự (có thể kéo thả trên sơ đồ thay vì nhập số)</summary>
+          <div className="form-grid">
+            <label className="field"><span>X</span><input className="input" type="number" name="map_x" defaultValue={spot.x} min={0} /></label>
+            <label className="field"><span>Y</span><input className="input" type="number" name="map_y" defaultValue={spot.y} min={0} /></label>
+            <label className="field"><span>Rộng</span><input className="input" type="number" name="map_w" defaultValue={r?.map_w ?? 120} min={40} max={600} /></label>
+            <label className="field"><span>Cao</span><input className="input" type="number" name="map_h" defaultValue={r?.map_h ?? 90} min={30} max={600} /></label>
+            <label className="field"><span>Thứ tự</span><input className="input" type="number" name="sort" defaultValue={r?.sort ?? 0} /></label>
+          </div>
+        </details>
+        {!data.room_types.length && <p className="small" style={{ color: 'var(--red-ink)' }}>Chưa có loại phòng — thêm loại phòng ở khung bên dưới trước.</p>}
+        <div className="row"><button className="btn btn-primary btn-sm" disabled={busy || !data.room_types.length}>{r ? 'Lưu phòng' : 'Thêm phòng'}</button><button type="button" className="btn btn-ghost btn-sm" onClick={() => setRoomForm(null)}>Hủy</button></div>
+      </form>
+    );
+  })();
 
   return (
     <div className="card">
       <div className="card-head">
-        <h2>Tầng & sơ đồ chữ U</h2>
+        <h2>Tầng & phòng</h2>
         <div className="row">
-          <div className="tabs">{data.floors.map(f => <button key={f.id} className="tab" aria-selected={f.id === floorId} onClick={() => { setFloorId(f.id); setSelected(null); }}>{f.name}</button>)}</div>
-          {canManage && <button className="btn btn-sm" onClick={() => openFloorEditor('new')}><Plus size={14} /> Tầng</button>}
+          <div className="tabs">{data.floors.map(f => <button key={f.id} className="tab" aria-selected={f.id === floor?.id} onClick={() => pickFloor(f.id)}>{f.name}<span className="tab-count">{countOn(f.id)}</span></button>)}</div>
+          {canManage && <button className="btn btn-sm" onClick={() => openFloorEditor('new')}><Plus size={14} /> Thêm tầng</button>}
         </div>
       </div>
       <div className="card-pad stack">
-        {!floor ? <Empty title="Chưa có tầng" /> : <>
-          {!floor.layout_confirmed && <Notice kind="warn"><strong>Sơ đồ minh họa — chưa khớp mặt bằng thực tế.</strong> Vị trí phòng, cầu thang, lối vào chỉ là giả định. Khi có bản vẽ, chỉnh lại và đánh dấu “Đã khớp mặt bằng thực tế”.</Notice>}
-          <div className="mod-split">
+        {!floor ? <>{floorForm}{!editFloor && <Empty title="Chưa có tầng" />}</> : <>
+          <div className="floor-bar">
+            <div className="row" style={{ gap: 8 }}>
+              <strong>{floor.name}</strong>
+              <span className="small muted">{rooms.length} phòng{archivedCount > 0 && ` · ${archivedCount} ngừng sử dụng`}</span>
+              {!floor.layout_confirmed && <span className="badge b-amber" title="Vị trí phòng, cầu thang, lối vào chỉ là giả định. Khi có bản vẽ, chỉnh lại rồi đánh dấu “Đã khớp mặt bằng thực tế” trong Sửa tầng.">Sơ đồ minh họa</span>}
+            </div>
+            {canManage && <div className="row" style={{ gap: 6 }}>
+              <button className="btn btn-primary btn-sm" onClick={() => openRoomForm('new')}><Plus size={14} /> Thêm phòng</button>
+              <button className="btn btn-sm" onClick={() => openFloorEditor(floor)}><Pencil size={14} /> Sửa tầng</button>
+              <button className="btn btn-sm btn-ghost btn-danger" disabled={busy} onClick={() => deleteFloor(floor)}><Trash2 size={14} /> Xóa tầng</button>
+            </div>}
+          </div>
+          {floorForm}
+          {roomFormEl}
+          {archiving && <ReasonForm label={archiving.archived_at ? `Sử dụng lại phòng ${archiving.number}` : `Ngừng sử dụng phòng ${archiving.number}`}
+            confirm={archiving.archived_at ? 'Sử dụng lại' : 'Ngừng sử dụng'} danger={!archiving.archived_at} busy={busy} onCancel={() => setArchiving(null)}
+            extra={!archiving.archived_at ? <p className="small muted">Phòng đã có giao dịch không bị xóa; chỉ ẩn khỏi bán hàng và sơ đồ. Phòng còn đặt phòng từ hôm nay sẽ bị từ chối.</p> : undefined}
+            onSubmit={async reason => { const ok = await run(() => post(`/admin/setup/rooms/${archiving.id}/archive`, { archived: !archiving.archived_at, reason }), 'Đã cập nhật'); if (ok !== undefined) { setArchiving(null); reload(); } }} />}
+
+          <div className="mod-split is-floor">
             <div className="stack-sm">
               <svg ref={svgRef} className="mod-svg" viewBox={`0 0 ${floor.map_width} ${floor.map_height}`} role="img" aria-label={`Sơ đồ ${floor.name}`}
                 onPointerMove={e => { if (!drag.current) return; const p = toSvg(e); setRoom(drag.current.id, { map_x: snap(p.x - drag.current.dx), map_y: snap(p.y - drag.current.dy) }); }}
@@ -104,22 +222,26 @@ function FloorsAndLayout({ data, reload, canManage }: { data: Data; reload: () =
                   </g>
                 ))}
               </svg>
-              <p className="tiny muted">{canManage ? 'Kéo ô phòng để di chuyển (bước 10). Viền đồng = thay đổi chưa lưu. Cửa phòng là vạch đậm trên cạnh.' : 'Chỉ xem.'}</p>
-              {canManage && dirty && <div className="row">
-                <button className="btn btn-primary btn-sm" disabled={busy} onClick={async () => {
-                  const rows = Object.entries(draft).map(([id, p]) => { const r = data.rooms.find(x => x.id === Number(id))!; const m = { ...r, ...p };
-                    return { id: m.id, map_x: m.map_x, map_y: m.map_y, map_w: m.map_w, map_h: m.map_h, door_side: m.door_side, wing: m.wing, floor_id: m.floor_id }; });
-                  const ok = await run(() => put('/admin/setup/layout', { rooms: rows }).then(() => true), 'Đã lưu bố cục');
-                  if (ok) { setDraft({}); reload(); }
-                }}><Save size={14} /> Lưu bố cục ({Object.keys(draft).length} phòng)</button>
-                <button className="btn btn-ghost btn-sm" onClick={() => setDraft({})}><Undo2 size={14} /> Bỏ thay đổi</button>
-              </div>}
+              <div className="floor-bar">
+                <span className="tiny muted">{canManage ? 'Kéo ô phòng để di chuyển · viền đồng = chưa lưu · vạch đậm = cửa phòng' : 'Chỉ xem.'}</span>
+                {canManage && dirty && <div className="row" style={{ gap: 6 }}>
+                  <button className="btn btn-primary btn-sm" disabled={busy} onClick={async () => {
+                    const rows = Object.entries(draft).map(([id, p]) => { const r = data.rooms.find(x => x.id === Number(id))!; const m = { ...r, ...p };
+                      return { id: m.id, map_x: m.map_x, map_y: m.map_y, map_w: m.map_w, map_h: m.map_h, door_side: m.door_side, wing: m.wing, floor_id: m.floor_id }; });
+                    const ok = await run(() => put('/admin/setup/layout', { rooms: rows }).then(() => true), 'Đã lưu bố cục');
+                    if (ok) { setDraft({}); reload(); }
+                  }}><Save size={14} /> Lưu bố cục ({Object.keys(draft).length} phòng)</button>
+                  <button className="btn btn-ghost btn-sm" onClick={() => setDraft({})}><Undo2 size={14} /> Bỏ thay đổi</button>
+                </div>}
+              </div>
             </div>
+
             <div className="stack">
               {sel ? (
                 <div className="inline-form">
-                  <h4>Phòng {sel.number} · {sel.type.name}</h4>
-                  <div className="form-grid">
+                  <div className="row-between"><h4>Phòng {sel.number} · {sel.type.name}</h4>
+                    <button type="button" className="btn btn-sm btn-ghost" aria-label="Bỏ chọn phòng" onClick={() => setSelected(null)}><X size={14} /></button></div>
+                  <div className="room-panel-grid">
                     {(['map_x', 'map_y', 'map_w', 'map_h'] as const).map(k => (
                       <label key={k} className="field"><span>{{ map_x: 'X', map_y: 'Y', map_w: 'Rộng', map_h: 'Cao' }[k]}</span>
                         <input className="input" type="number" step={10} min={k === 'map_w' ? 40 : k === 'map_h' ? 30 : 0} value={sel[k]} disabled={!canManage}
@@ -129,51 +251,31 @@ function FloorsAndLayout({ data, reload, canManage }: { data: Data; reload: () =
                     <label className="field"><span>Dãy</span><select className="select" value={sel.wing ?? ''} disabled={!canManage} onChange={e => setRoom(sel.id, { wing: e.target.value || null })}>
                       <option value="">—</option>{Object.entries(WINGS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
                   </div>
+                  {canManage && <div className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
+                    <button type="button" className="btn btn-sm" onClick={() => openRoomForm(data.rooms.find(x => x.id === sel.id)!)}><Pencil size={14} /> Sửa</button>
+                    <button type="button" className="btn btn-sm btn-ghost" onClick={() => { setRoomForm(null); setEditFloor(null); setArchiving(data.rooms.find(x => x.id === sel.id)!); }}><Archive size={14} /> Ngừng</button>
+                    <button type="button" className="btn btn-sm btn-ghost btn-danger" aria-label={`Xóa phòng ${sel.number}`} onClick={() => deleteRoom(sel)}><Trash2 size={14} /></button>
+                  </div>}
                 </div>
-              ) : <p className="small muted">Chọn một ô phòng trên sơ đồ để chỉnh vị trí, kích thước, hướng cửa.</p>}
-              <div className="row-between"><strong className="small">{floor.name} · tầng {floor.level} · {floor.map_width}×{floor.map_height}</strong>
-                {canManage && <button className="btn btn-sm" onClick={() => openFloorEditor(floor)}><Pencil size={14} /> Mốc & tầng</button>}</div>
+              ) : <p className="small muted floor-hint">Bấm một ô phòng trên sơ đồ (hoặc một dòng bên dưới) để chỉnh vị trí, kích thước, hướng cửa.</p>}
             </div>
           </div>
+
+          {floorRooms.length === 0 ? <p className="small muted">Tầng này chưa có phòng. Bấm “Thêm phòng” để tạo.</p> : (
+            <div className="table-wrap"><table className="table table-compact">
+              <thead><tr><th>Phòng</th><th>Loại</th><th>Dãy</th><th>Trạng thái</th><th /></tr></thead>
+              <tbody>{floorRooms.map(r => (
+                <tr key={r.id} className={`is-clickable ${r.id === selected ? 'is-selected' : ''}`} style={r.archived_at ? { opacity: .6 } : undefined} onClick={() => setSelected(r.archived_at ? null : r.id)}>
+                  <td><strong>{r.number}</strong></td><td>{r.type.name}</td><td>{r.wing ? WINGS[r.wing] : '—'}</td>
+                  <td>{r.archived_at ? <span className="badge b-neutral"><Archive aria-hidden />Ngừng sử dụng</span> : <span className="badge b-sage">Đang sử dụng</span>}</td>
+                  <td className="right">{canManage && <div className="mod-actions" onClick={e => e.stopPropagation()}>
+                    <button className="btn btn-sm btn-ghost" onClick={() => openRoomForm(r)}><Pencil size={14} /> Sửa</button>
+                    <button className="btn btn-sm btn-ghost" onClick={() => { setRoomForm(null); setEditFloor(null); setArchiving(r); }}>{r.archived_at ? <><ArchiveRestore size={14} /> Dùng lại</> : <><Archive size={14} /> Ngừng</>}</button>
+                    <button className="btn btn-sm btn-ghost btn-danger" aria-label={`Xóa phòng ${r.number}`} onClick={() => deleteRoom(r)}><Trash2 size={14} /></button></div>}</td>
+                </tr>))}</tbody>
+            </table></div>
+          )}
         </>}
-        {editFloor && canManage && (
-          <form className="inline-form" onSubmit={async e => {
-            e.preventDefault();
-            const body = { ...formValues(e.currentTarget, ['level', 'map_width', 'map_height'], ['layout_confirmed']), landmarks: marks };
-            const ok = await run(() => editFloor === 'new' ? post('/admin/setup/floors', body) : put(`/admin/setup/floors/${editFloor.id}`, body), 'Đã lưu tầng');
-            if (ok !== undefined) { setEditFloor(null); reload(); }
-          }}>
-            <h4>{editFloor === 'new' ? 'Tầng mới' : `Sửa ${editFloor.name}`}</h4>
-            <div className="form-grid">
-              <label className="field"><span>Tên</span><input className="input" name="name" defaultValue={editFloor === 'new' ? '' : editFloor.name} required /></label>
-              <label className="field"><span>Số tầng</span><input className="input" type="number" name="level" defaultValue={editFloor === 'new' ? '' : editFloor.level} required /></label>
-              <label className="field"><span>Chiều rộng sơ đồ</span><input className="input" type="number" name="map_width" defaultValue={editFloor === 'new' ? 1000 : editFloor.map_width} required /></label>
-              <label className="field"><span>Chiều cao sơ đồ</span><input className="input" type="number" name="map_height" defaultValue={editFloor === 'new' ? 640 : editFloor.map_height} required /></label>
-            </div>
-            <label className="check"><input type="checkbox" name="layout_confirmed" defaultChecked={editFloor !== 'new' && editFloor.layout_confirmed} /> Đã khớp mặt bằng thực tế (bỏ nhãn “minh họa”)</label>
-            <div className="stack-sm">
-              <strong className="small">Mốc định hướng (cầu thang, thang máy, lối vào, mặt tiền, sân trong, hành lang…)</strong>
-              {marks.map((m, i) => (
-                <div key={i} className="row">
-                  <select className="select" style={{ width: 150 }} value={m.type} onChange={e => setMarks(l => l.map((x, j) => j === i ? { ...x, type: e.target.value } : x))}>
-                    {Object.entries(LANDMARK_TYPES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-                  <input className="input" style={{ width: 200 }} value={m.label} placeholder="Nhãn" onChange={e => setMarks(l => l.map((x, j) => j === i ? { ...x, label: e.target.value } : x))} />
-                  {(['x', 'y', 'w', 'h'] as const).map(k => <input key={k} className="input" style={{ width: 74 }} type="number" aria-label={k} value={m[k]}
-                    onChange={e => setMarks(l => l.map((x, j) => j === i ? { ...x, [k]: Number(e.target.value) } : x))} />)}
-                  <button type="button" className="btn btn-sm btn-ghost" onClick={() => setMarks(l => l.filter((_, j) => j !== i))}><Trash2 size={14} /></button>
-                </div>
-              ))}
-              <div><button type="button" className="btn btn-sm" onClick={() => setMarks(l => [...l, { type: 'stairs', label: 'Cầu thang', x: 20, y: 20, w: 100, h: 80 }])}><Plus size={14} /> Thêm mốc</button></div>
-            </div>
-            <div className="row"><button className="btn btn-primary btn-sm" disabled={busy}>Lưu tầng</button><button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditFloor(null)}>Hủy</button>
-              {editFloor !== 'new' && <button type="button" className="btn btn-ghost btn-sm" style={{ marginLeft: 'auto', color: 'var(--danger, #b42318)' }} disabled={busy} onClick={async () => {
-                const f = editFloor;
-                if (!window.confirm(`Xóa ${f.name}? Chỉ xóa được khi tầng không còn phòng nào (kể cả phòng đã ngừng sử dụng).`)) return;
-                const ok = await run(() => del(`/admin/setup/floors/${f.id}`).then(() => true), 'Đã xóa tầng');
-                if (ok) { setEditFloor(null); setSelected(null); setFloorId(data.floors.find(x => x.id !== f.id)?.id ?? null); reload(); }
-              }}><Trash2 size={14} /> Xóa tầng</button>}</div>
-          </form>
-        )}
       </div>
     </div>
   );
@@ -276,65 +378,6 @@ function RoomTypes({ types, reload, canManage }: { types: RoomType[]; reload: ()
   );
 }
 
-// ---------------- Phòng ----------------
-function Rooms({ data, reload, canManage }: { data: Data; reload: () => void; canManage: boolean }) {
-  const { busy, run } = useAction();
-  const [edit, setEdit] = useState<Room | 'new' | null>(null);
-  const [archiving, setArchiving] = useState<Room | null>(null);
-  const floorName = (id: number) => data.floors.find(f => f.id === id)?.name ?? '—';
-
-  const form = (r: Room | null) => (
-    <form className="inline-form" onSubmit={async e => {
-      e.preventDefault();
-      const body = formValues(e.currentTarget, ['floor_id', 'room_type_id', 'map_x', 'map_y', 'map_w', 'map_h', 'sort']);
-      const ok = await run(() => r ? put(`/admin/setup/rooms/${r.id}`, body) : post('/admin/setup/rooms', body), 'Đã lưu phòng');
-      if (ok !== undefined) { setEdit(null); reload(); }
-    }}>
-      <h4>{r ? `Sửa phòng ${r.number}` : 'Phòng mới'}</h4>
-      <div className="form-grid">
-        <label className="field"><span>Số phòng</span><input className="input" name="number" defaultValue={r?.number} required /></label>
-        <label className="field"><span>Tầng</span><select className="select" name="floor_id" defaultValue={r?.floor_id}>{data.floors.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}</select></label>
-        <label className="field"><span>Loại phòng</span><select className="select" name="room_type_id" defaultValue={r?.room_type_id}>{data.room_types.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
-        <label className="field"><span>Dãy</span><select className="select" name="wing" defaultValue={r?.wing ?? ''}><option value="">—</option>{Object.entries(WINGS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
-        <label className="field"><span>Hướng cửa</span><select className="select" name="door_side" defaultValue={r?.door_side ?? 's'}>{Object.entries(DOORS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
-        <label className="field"><span>X</span><input className="input" type="number" name="map_x" defaultValue={r?.map_x ?? 40} /></label>
-        <label className="field"><span>Y</span><input className="input" type="number" name="map_y" defaultValue={r?.map_y ?? 40} /></label>
-        <label className="field"><span>Rộng</span><input className="input" type="number" name="map_w" defaultValue={r?.map_w ?? 120} min={40} /></label>
-        <label className="field"><span>Cao</span><input className="input" type="number" name="map_h" defaultValue={r?.map_h ?? 90} min={30} /></label>
-        <label className="field"><span>Thứ tự</span><input className="input" type="number" name="sort" defaultValue={r?.sort ?? 0} /></label>
-      </div>
-      <label className="field"><span>Ghi chú</span><input className="input" name="notes" defaultValue={r?.notes ?? ''} /></label>
-      <div className="row"><button className="btn btn-primary btn-sm" disabled={busy}>Lưu</button><button type="button" className="btn btn-ghost btn-sm" onClick={() => setEdit(null)}>Hủy</button></div>
-    </form>
-  );
-
-  return (
-    <div className="card">
-      <div className="card-head"><h2>Phòng ({data.rooms.filter(r => !r.archived_at).length} đang sử dụng)</h2>{canManage && <button className="btn btn-sm" onClick={() => setEdit('new')}><Plus size={14} /> Thêm phòng</button>}</div>
-      {edit === 'new' && <div className="card-pad">{form(null)}</div>}
-      {archiving && <div className="card-pad"><ReasonForm label={archiving.archived_at ? `Sử dụng lại phòng ${archiving.number}` : `Ngừng sử dụng phòng ${archiving.number}`}
-        confirm={archiving.archived_at ? 'Sử dụng lại' : 'Ngừng sử dụng'} danger={!archiving.archived_at} busy={busy} onCancel={() => setArchiving(null)}
-        extra={!archiving.archived_at ? <p className="small muted">Phòng đã có giao dịch không bị xóa; chỉ ẩn khỏi bán hàng và sơ đồ. Phòng còn đặt phòng từ hôm nay sẽ bị từ chối.</p> : undefined}
-        onSubmit={async reason => { const ok = await run(() => post(`/admin/setup/rooms/${archiving.id}/archive`, { archived: !archiving.archived_at, reason }), 'Đã cập nhật'); if (ok !== undefined) { setArchiving(null); reload(); } }} /></div>}
-      <div className="table-wrap"><table className="table">
-        <thead><tr><th>Phòng</th><th>Tầng</th><th>Loại</th><th>Dãy</th><th>Trạng thái</th><th /></tr></thead>
-        <tbody>{data.rooms.map(r => edit !== 'new' && edit?.id === r.id ? <tr key={r.id}><td colSpan={6}>{form(r)}</td></tr> : (
-          <tr key={r.id} style={r.archived_at ? { opacity: .6 } : undefined}>
-            <td><strong>{r.number}</strong></td><td>{floorName(r.floor_id)}</td><td>{r.type.name}</td><td>{r.wing ? WINGS[r.wing] : '—'}</td>
-            <td>{r.archived_at ? <span className="badge b-neutral"><Archive aria-hidden />Ngừng sử dụng</span> : <span className="badge b-sage">Đang sử dụng</span>}</td>
-            <td className="right">{canManage && <div className="mod-actions">
-              <button className="btn btn-sm btn-ghost" onClick={() => setEdit(r)}><Pencil size={14} /> Sửa</button>
-              <button className="btn btn-sm btn-ghost" onClick={() => setArchiving(r)}>{r.archived_at ? <><ArchiveRestore size={14} /> Dùng lại</> : <><Archive size={14} /> Ngừng</>}</button>
-              <button className="btn btn-sm btn-ghost btn-danger" onClick={async () => {
-                if (!window.confirm(`Xóa phòng ${r.number}? Chỉ xóa được khi phòng chưa có bất kỳ giao dịch nào.`)) return;
-                const ok = await run(() => del(`/admin/setup/rooms/${r.id}`).then(() => true), 'Đã xóa phòng'); if (ok) reload();
-              }}><Trash2 size={14} /></button></div>}</td>
-          </tr>))}</tbody>
-      </table></div>
-    </div>
-  );
-}
-
 // ---------------- Chặn bảo trì / ngừng bán ----------------
 function Blocks({ data, reload, canManage }: { data: Data; reload: () => void; canManage: boolean }) {
   const { busy, run } = useAction();
@@ -362,7 +405,7 @@ function Blocks({ data, reload, canManage }: { data: Data; reload: () => void; c
       )}
       {!data.blocks.length ? <Empty title="Không có phòng đang bị chặn" /> : (
         <div className="list">{data.blocks.map(b => (
-          <div key={b.id} className="list-item" style={{ display: 'grid', gap: 6 }}>
+          <div key={b.id} className="list-item is-stack">
             <div className="row-between"><div className="row"><strong>Phòng {b.room.number}</strong><AvailabilityBadge status={b.type} /><span className="small">{dateVN(b.start_date)} → {dateVN(b.end_date)}</span></div>
               {canManage && releasing !== b.id && <button className="btn btn-sm" onClick={() => setReleasing(b.id)}>Mở bán lại</button>}</div>
             <span className="small muted">{b.reason}</span>

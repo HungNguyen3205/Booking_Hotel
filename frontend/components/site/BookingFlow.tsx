@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { Stepper } from './Stepper';
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { ArrowLeft, ArrowRight, BedDouble, Check, Maximize, MoonStar, Search, ShieldCheck, Users } from 'lucide-react';
@@ -147,12 +148,9 @@ export function BookingFlow() {
               onChange={e => setQuery(q => ({ ...q, check_out: e.target.value }))} /></label>
           </div>
           <div className="ts-guests">
-            <label className="field"><span>Người lớn</span><select className="select" name="adults" value={query.adults} onChange={e => setQuery(q => ({ ...q, adults: Number(e.target.value) }))}>
-              {Array.from({ length: 12 }, (_, i) => i + 1).map(n => <option key={n}>{n}</option>)}</select></label>
-            <label className="field"><span>Trẻ em</span><select className="select" name="children" value={query.children} onChange={e => setQuery(q => ({ ...q, children: Number(e.target.value) }))}>
-              {Array.from({ length: 9 }, (_, i) => i).map(n => <option key={n}>{n}</option>)}</select></label>
-            <label className="field"><span>Số phòng</span><select className="select" name="rooms" value={query.rooms} onChange={e => setQuery(q => ({ ...q, rooms: Number(e.target.value) }))}>
-              {Array.from({ length: 6 }, (_, i) => i + 1).map(n => <option key={n}>{n}</option>)}</select></label>
+            <Stepper label="Người lớn" name="adults" min={1} max={12} value={query.adults} onChange={v => setQuery(q => ({ ...q, adults: v }))} />
+            <Stepper label="Trẻ em" name="children" min={0} max={8} value={query.children} onChange={v => setQuery(q => ({ ...q, children: v }))} />
+            <Stepper label="Số phòng" name="rooms" min={1} max={6} value={query.rooms} onChange={v => setQuery(q => ({ ...q, rooms: v }))} />
           </div>
           <button className="btn btn-primary ts-go" disabled={searching}><Search size={16} aria-hidden /> {searching ? 'Đang tìm…' : step === 'search' ? 'Tìm phòng' : 'Tìm lại'}</button>
         </form>

@@ -1016,3 +1016,27 @@ html:has(.site) { scroll-padding-top: calc(var(--header-h, 72px) + 16px); }
 @media (max-width: 640px) {
   .ts-stub { height: auto; min-width: 0; padding: 4px 14px; }
 }
+
+/* Ô chọn số lượng − / + (người lớn, trẻ em, số phòng) — thay danh sách thả xuống mặc định của trình duyệt */
+.stepper { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px; min-height: 60px; padding: 0 8px;
+  background: #fff; border: 1.5px solid var(--line-strong); border-radius: 14px; transition: border-color .15s, box-shadow .15s; }
+.stepper:focus-within { border-color: var(--sea); box-shadow: 0 0 0 3px rgba(13, 61, 72, .14); }
+.stepper-val { width: 100%; min-width: 0; border: 0; background: transparent; text-align: center; font: 700 20px/1 var(--sans); color: var(--sea);
+  font-variant-numeric: tabular-nums; padding: 0; appearance: textfield; -moz-appearance: textfield; }
+.stepper-val::-webkit-outer-spin-button, .stepper-val::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.site .stepper-val:focus-visible { outline: none; }
+.stepper-btn { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; border: 1.5px solid var(--sea); background: var(--paper); color: var(--sea);
+  cursor: pointer; transition: background .15s, transform .1s; }
+.stepper-btn:hover:not(:disabled) { background: var(--sun); }
+.stepper-btn:active:not(:disabled) { transform: scale(.92); }
+.stepper-btn:disabled { opacity: .35; cursor: not-allowed; border-color: var(--line-strong); }
+@media (max-width: 760px) { .stepper { min-height: 64px; } .stepper-btn { width: 44px; height: 44px; } }
+/* Vé tìm phòng có 3 ô số lượng cạnh nhau: nút nhỏ hơn; trên điện thoại mỗi ô một dòng (nhãn trái, − số + phải) */
+.ts-guests .stepper { padding: 0 6px; gap: 2px; }
+.ts-guests .stepper-btn { width: 36px; height: 36px; }
+@media (max-width: 760px) {
+  .ts-guests { grid-template-columns: 1fr; gap: 10px; }
+  .ts-guests .field { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .ts-guests .stepper { width: 168px; min-height: 56px; padding: 0 8px; }
+  .ts-guests .stepper-btn { width: 40px; height: 40px; }
+}

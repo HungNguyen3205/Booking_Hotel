@@ -12,6 +12,8 @@ import { SitePhotos } from './settings-site-photos';
 type Post = { id: number; type: 'article' | 'offer'; slug: string; title: string; excerpt: string | null; body: string; cover: string | null; cover_alt: string | null;
   valid_from: string | null; valid_to: string | null; status: 'draft' | 'published'; published_at: string | null };
 
+const AMENITY_ICONS: [string, string][] = [['spa', 'Spa'], ['coffee', 'Cà phê'], ['yoga', 'Gym · Yoga'], ['kids', 'Trẻ em'], ['wifi', 'Wi-Fi'], ['car', 'Xe · đỗ xe'], ['food', 'Ăn uống'], ['other', 'Khác']];
+
 export function WebsiteSetup() {
   const s = useSettings();
   const posts = useLoad(() => get<Post[]>('/admin/setup/posts'), []);
@@ -39,30 +41,47 @@ export function WebsiteSetup() {
         const body = { ...formValues(f), amenities: am, gallery: gal };
         const ok = await run(() => put('/admin/setup/settings/site', body), 'Đã lưu nội dung website');
         if (ok !== undefined) { setAmenities(null); setGallery(null); s.reload(true); }
-      }} note={<p className="small muted">Chỉ đăng thông tin thực tế đã xác nhận. Ảnh cần mô tả (alt) để hỗ trợ người dùng và công cụ tìm kiếm. <a href="/" target="_blank" rel="noreferrer"><ExternalLink size={12} /> Xem website</a></p>}>
-        <div className="form-grid">
-          <label className="field"><span>Tagline</span><input className="input" name="tagline" defaultValue={site.tagline} /></label>
-          <label className="field"><span>Tiêu đề hero</span><input className="input" name="hero_title" defaultValue={site.hero_title} /></label>
-          <label className="field"><span>Liên kết bản đồ</span><input className="input" type="url" name="map_url" defaultValue={site.map_url} /></label>
-          <label className="field"><span>Zalo</span><input className="input" name="zalo" defaultValue={site.zalo} /></label>
-          <label className="field"><span>Facebook (URL)</span><input className="input" type="url" name="facebook" defaultValue={site.facebook} /></label>
-        </div>
-        <label className="field"><span>Mô tả hero</span><input className="input" name="hero_subtitle" defaultValue={site.hero_subtitle} /></label>
-        <label className="field"><span>Giới thiệu</span><textarea className="textarea" rows={5} name="about" defaultValue={site.about} /></label>
-        <div className="stack-sm">
-          <strong className="small">Tiện ích</strong>
+      }} note={<p className="small muted">Chỉ đăng thông tin thực tế đã xác nhận. Bấm “Lưu” ở góc phải để áp dụng. <a href="/" target="_blank" rel="noreferrer"><ExternalLink size={12} /> Xem website</a></p>}>
+        <section className="web-sec">
+          <h3>Trang chủ</h3>
+          <div className="web-2col">
+            <label className="field"><span>Khẩu hiệu (dòng nhỏ trên tiêu đề)</span><input className="input" name="tagline" maxLength={120} defaultValue={site.tagline} /></label>
+            <label className="field"><span>Tiêu đề lớn</span><input className="input" name="hero_title" maxLength={160} defaultValue={site.hero_title} /></label>
+          </div>
+          <label className="field"><span>Dòng mô tả dưới tiêu đề</span><input className="input" name="hero_subtitle" maxLength={300} defaultValue={site.hero_subtitle} /></label>
+        </section>
+
+        <section className="web-sec">
+          <h3>Trang Giới thiệu</h3>
+          <label className="field"><span>Nội dung giới thiệu</span><textarea className="textarea" rows={3} name="about" defaultValue={site.about} /></label>
+        </section>
+
+        <section className="web-sec">
+          <h3>Liên kết liên hệ</h3>
+          <div className="web-3col">
+            <label className="field"><span>Google Maps</span><input className="input" type="url" name="map_url" placeholder="https://maps.app.goo.gl/…" defaultValue={site.map_url} /></label>
+            <label className="field"><span>Zalo</span><input className="input" name="zalo" placeholder="https://zalo.me/…" defaultValue={site.zalo} /></label>
+            <label className="field"><span>Facebook</span><input className="input" type="url" name="facebook" placeholder="Chưa có — để trống" defaultValue={site.facebook} /></label>
+          </div>
+        </section>
+
+        <section className="web-sec">
+          <div className="row-between"><h3>Tiện ích <span className="tiny muted">({am.length})</span></h3>
+            <button type="button" className="btn btn-sm" onClick={() => setAmenities([...am, { icon: 'other', title: '', text: '' }])}><Plus size={14} /> Thêm tiện ích</button></div>
+          {am.length > 0 && <div className="web-row web-row-head" aria-hidden><span style={{ width: 150 }}>Biểu tượng</span><span style={{ width: 220 }}>Tên</span><span>Mô tả</span><span /></div>}
           {am.map((a, i) => (
             <div key={i} className="web-row">
-              <select className="select" style={{ width: 120 }} value={a.icon} onChange={e => setAmenities(am.map((x, j) => j === i ? { ...x, icon: e.target.value } : x))}>
-                {['spa', 'coffee', 'yoga', 'kids', 'wifi', 'car', 'food', 'other'].map(k => <option key={k} value={k}>{k}</option>)}</select>
-              <input className="input" style={{ width: 220 }} value={a.title} required placeholder="Tên tiện ích" onChange={e => setAmenities(am.map((x, j) => j === i ? { ...x, title: e.target.value } : x))} />
-              <input className="input grow" value={a.text} placeholder="Mô tả" onChange={e => setAmenities(am.map((x, j) => j === i ? { ...x, text: e.target.value } : x))} />
-              <button type="button" className="btn btn-sm btn-ghost" onClick={() => setAmenities(am.filter((_, j) => j !== i))}><Trash2 size={14} /></button>
+              <select className="select" style={{ width: 150 }} value={a.icon} aria-label="Biểu tượng" onChange={e => setAmenities(am.map((x, j) => j === i ? { ...x, icon: e.target.value } : x))}>
+                {AMENITY_ICONS.map(([k, label]) => <option key={k} value={k}>{label}</option>)}</select>
+              <input className="input" style={{ width: 220 }} value={a.title} required placeholder="Tên tiện ích" aria-label="Tên tiện ích" onChange={e => setAmenities(am.map((x, j) => j === i ? { ...x, title: e.target.value } : x))} />
+              <input className="input grow" value={a.text} placeholder="Mô tả ngắn" aria-label="Mô tả tiện ích" onChange={e => setAmenities(am.map((x, j) => j === i ? { ...x, text: e.target.value } : x))} />
+              <button type="button" className="btn btn-sm btn-ghost" title="Xóa tiện ích" aria-label={`Xóa tiện ích ${a.title}`} onClick={() => setAmenities(am.filter((_, j) => j !== i))}><Trash2 size={14} /></button>
             </div>))}
-          <div><button type="button" className="btn btn-sm" onClick={() => setAmenities([...am, { icon: 'other', title: '', text: '' }])}><Plus size={14} /> Thêm tiện ích</button></div>
-        </div>
-        <div className="stack-sm">
-          <strong className="small">Thư viện ảnh</strong>
+          {am.length === 0 && <p className="small muted">Chưa có tiện ích nào.</p>}
+        </section>
+
+        <section className="web-sec">
+          <h3>Thư viện ảnh — mục “Ảnh khác” <span className="tiny muted">({gal.length})</span></h3>
           {gal.map((g, i) => (
             <div key={i} className="web-row">
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -73,7 +92,7 @@ export function WebsiteSetup() {
             </div>))}
           <label className="btn btn-sm" style={{ width: 'fit-content' }}><ImagePlus size={14} /> Tải ảnh lên
             <input type="file" hidden accept="image/jpeg,image/png,image/webp" onChange={e => { const f = e.target.files?.[0]; if (f) uploadTo(url => setGallery([...gal, { url, alt: '' }]), f); e.target.value = ''; }} /></label>
-        </div>
+        </section>
       </SaveCard>
 
       <SitePhotos saved={site.photos} onSaved={() => s.reload(true)} />
