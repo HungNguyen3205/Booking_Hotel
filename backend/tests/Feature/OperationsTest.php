@@ -535,6 +535,16 @@ class OperationsTest extends TestCase
         $this->getJson('/api/public/site')->assertJsonMissingPath('site.photos.congMaiLa');
     }
 
+    public function test_floor_can_be_deleted_only_when_it_has_no_rooms(): void
+    {
+        $floor = \App\Models\Floor::create(['property_id' => $this->owner->properties()->first()->id ?? 1, 'name' => 'Tầng thử', 'level' => 77]);
+        $this->actingAs($this->staff('receptionist'))->deleteJson("/api/admin/setup/floors/{$floor->id}")->assertStatus(403);
+        $used = \App\Models\Room::firstOrFail();
+        $this->actingAs($this->owner)->deleteJson("/api/admin/setup/floors/{$used->floor_id}")->assertStatus(409);
+        $this->actingAs($this->owner)->deleteJson("/api/admin/setup/floors/{$floor->id}")->assertNoContent();
+        $this->assertNull(\App\Models\Floor::find($floor->id));
+    }
+
     public function test_room_block_prevents_sale_and_cannot_overlap_bookings(): void
     {
         $room = $this->roomNo('304');

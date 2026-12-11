@@ -52,40 +52,40 @@ export function SitePhotos({ saved, onSaved }: { saved: PhotoOverrides | unknown
         </div>
       </div>
       <div className="card-pad stack">
-        <p className="small muted">Mỗi dòng là một vị trí ảnh trên website. Bấm “Thay ảnh” để dùng ảnh của khách sạn (JPG/PNG/WebP ≤ 6MB), sửa mô tả cho đúng với ảnh rồi bấm “Lưu ảnh”.
-          Tiêu đề và câu chữ in cạnh ảnh trên trang chủ không đổi theo ảnh — nên thay bằng ảnh cùng nội dung. Ảnh của từng loại phòng sửa ở Cấu hình → Phòng.</p>
+        <p className="small muted">Bấm “Thay ảnh” (JPG/PNG/WebP ≤ 6MB), nhập mô tả rồi “Lưu ảnh”. Chữ in cạnh ảnh trên trang chủ không đổi theo ảnh — nên thay bằng ảnh cùng nội dung. Ảnh loại phòng sửa ở tab Phòng & sơ đồ.</p>
         {missingAlt && <p className="small" style={{ color: 'var(--danger, #b42318)' }}>Có ảnh mới chưa nhập mô tả — nhập mô tả ảnh trước khi lưu.</p>}
         {shown.length === 0 && <p className="small muted">Chưa thay ảnh nào.</p>}
-        {shown.map(k => {
-          const o = cur[k];
-          const base = PHOTOS[k];
-          return (
-            <div key={k} className="site-photo-row">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={o?.url || base.sm} alt="" className="site-photo-thumb" loading="lazy" />
-              <div className="stack-sm" style={{ minWidth: 0 }}>
-                <div className="row" style={{ flexWrap: 'wrap' }}>
-                  <strong className="small">{base.note}</strong>
-                  {o ? <span className="badge b-sage">Đã thay</span> : <span className="badge b-neutral">Ảnh gốc</span>}
-                  <span className="tiny muted">Hiển thị ở: {PHOTO_USAGE[k] ?? 'Thư viện ảnh'}</span>
+        <div className="site-photo-grid">
+          {shown.map(k => {
+            const o = cur[k];
+            const base = PHOTOS[k];
+            const usage = PHOTO_USAGE[k] ?? 'Thư viện ảnh';
+            return (
+              <div key={k} className={`site-photo-card ${o ? 'is-changed' : ''}`}>
+                <div className="site-photo-thumb">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={o?.url || base.sm} alt="" loading="lazy" />
+                  {o && <span className="badge b-sage">Đã thay</span>}
                 </div>
-                {o ? (
-                  <div className="row" style={{ flexWrap: 'wrap' }}>
-                    <input className="input grow" style={{ minWidth: 240 }} value={o.alt} maxLength={300} placeholder="Mô tả ảnh (bắt buộc) — tả đúng những gì có trong ảnh"
-                      aria-label={`Mô tả ảnh ${base.note}`} onChange={e => set(k, { alt: e.target.value })} />
-                    <input className="input" style={{ width: 200 }} value={o.note ?? ''} maxLength={60} placeholder="Chú thích ngắn"
+                <div className="site-photo-body">
+                  <strong className="small">{base.note}</strong>
+                  <span className="tiny muted site-photo-usage" title={usage}>{usage}</span>
+                  {o && <>
+                    <input className="input" value={o.alt} maxLength={300} placeholder="Mô tả ảnh (bắt buộc)" aria-invalid={!o.alt.trim()}
+                      aria-label={`Mô tả ảnh ${base.note}`} title="Tả đúng những gì có trong ảnh" onChange={e => set(k, { alt: e.target.value })} />
+                    <input className="input" value={o.note ?? ''} maxLength={60} placeholder="Chú thích ngắn"
                       aria-label={`Chú thích ảnh ${base.note}`} onChange={e => set(k, { note: e.target.value })} />
+                  </>}
+                  <div className="row" style={{ gap: 6 }}>
+                    <label className="btn btn-sm"><ImagePlus size={14} /> {uploading === k ? 'Đang tải…' : 'Thay ảnh'}
+                      <input type="file" hidden accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={e => { const f = e.target.files?.[0]; if (f) upload(k, f); e.target.value = ''; }} /></label>
+                    {o && <button type="button" className="btn btn-sm btn-ghost" title="Dùng lại ảnh gốc" aria-label={`Dùng lại ảnh gốc cho ${base.note}`} onClick={() => reset(k)}><RotateCcw size={14} /> Ảnh gốc</button>}
                   </div>
-                ) : <div className="tiny muted">{base.alt}</div>}
-                <div className="row">
-                  <label className="btn btn-sm"><ImagePlus size={14} /> {uploading === k ? 'Đang tải…' : 'Thay ảnh'}
-                    <input type="file" hidden accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={e => { const f = e.target.files?.[0]; if (f) upload(k, f); e.target.value = ''; }} /></label>
-                  {o && <button type="button" className="btn btn-sm btn-ghost" onClick={() => reset(k)}><RotateCcw size={14} /> Dùng lại ảnh gốc</button>}
                 </div>
               </div>
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
       </div>
     </div>
   );

@@ -52,7 +52,7 @@ export function WebsiteSetup() {
         <div className="stack-sm">
           <strong className="small">Tiện ích</strong>
           {am.map((a, i) => (
-            <div key={i} className="row">
+            <div key={i} className="web-row">
               <select className="select" style={{ width: 120 }} value={a.icon} onChange={e => setAmenities(am.map((x, j) => j === i ? { ...x, icon: e.target.value } : x))}>
                 {['spa', 'coffee', 'yoga', 'kids', 'wifi', 'car', 'food', 'other'].map(k => <option key={k} value={k}>{k}</option>)}</select>
               <input className="input" style={{ width: 220 }} value={a.title} required placeholder="Tên tiện ích" onChange={e => setAmenities(am.map((x, j) => j === i ? { ...x, title: e.target.value } : x))} />
@@ -64,7 +64,7 @@ export function WebsiteSetup() {
         <div className="stack-sm">
           <strong className="small">Thư viện ảnh</strong>
           {gal.map((g, i) => (
-            <div key={i} className="row">
+            <div key={i} className="web-row">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={g.url} alt={g.alt} className="mod-thumb" />
               <input className="input" style={{ width: 240 }} value={g.url} onChange={e => setGallery(gal.map((x, j) => j === i ? { ...x, url: e.target.value } : x))} />

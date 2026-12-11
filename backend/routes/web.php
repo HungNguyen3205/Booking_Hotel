@@ -194,6 +194,7 @@ Route::prefix('api')->group(function () {
         Route::middleware('perm:rooms.manage')->group(function () {
             Route::post('/setup/floors', [Setup::class, 'saveFloor']);
             Route::put('/setup/floors/{id}', [Setup::class, 'saveFloor']);
+            Route::delete('/setup/floors/{id}', [Setup::class, 'deleteFloor']);
             Route::post('/setup/room-types', [Setup::class, 'saveRoomType']);
             Route::put('/setup/room-types/{id}', [Setup::class, 'saveRoomType']);
             Route::post('/setup/rooms', [Setup::class, 'saveRoom']);

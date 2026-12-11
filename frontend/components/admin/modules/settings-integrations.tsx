@@ -36,9 +36,9 @@ export function IntegrationsSetup() {
         <div className="card-head"><h2><Plug size={15} /> Trạng thái tích hợp</h2></div>
         {ints.loading ? <Loading /> : ints.error ? <ErrorState error={ints.error} onRetry={ints.reload} /> : (
           <div className="list">{ints.data!.map(i => (
-            <div key={i.key} className="list-item" style={{ display: 'grid', gap: 4 }}>
-              <div className="row-between"><strong>{i.name}</strong><StatusBadge s={i.status} /></div>
-              <span className="small muted">{i.detail}</span>
+            <div key={i.key} className="int-row">
+              <div className="int-text"><strong>{i.name}</strong><span className="small muted">{i.detail}</span></div>
+              <StatusBadge s={i.status} />
             </div>))}</div>
         )}
       </div>

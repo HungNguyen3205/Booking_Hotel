@@ -136,6 +136,18 @@ class SetupController extends Controller
         return $floor;
     }
 
+    /** Xóa tầng: chỉ khi tầng không còn phòng nào (kể cả phòng đã ngừng sử dụng) để không mất lịch sử lưu trú. */
+    public function deleteFloor(int $id)
+    {
+        $floor = Floor::where('property_id', $this->pid())->findOrFail($id);
+        $rooms = Room::where('floor_id', $floor->id)->orderBy('number')->pluck('number');
+        abort_if($rooms->isNotEmpty(), 409, "{$floor->name} còn {$rooms->count()} phòng ({$rooms->take(8)->implode(', ')}".($rooms->count() > 8 ? ', …' : '')
+            .'). Chuyển các phòng này sang tầng khác hoặc xóa phòng chưa có giao dịch rồi mới xóa tầng.');
+        Audit::log('setup.floor_delete', $floor, "Xóa tầng {$floor->name}");
+        $floor->delete();
+        return response()->noContent();
+    }
+
     public function saveRoomType(Request $request, ?int $id = null)
     {
         $d = $request->validate([

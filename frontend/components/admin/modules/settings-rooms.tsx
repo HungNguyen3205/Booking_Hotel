@@ -165,7 +165,13 @@ function FloorsAndLayout({ data, reload, canManage }: { data: Data; reload: () =
               ))}
               <div><button type="button" className="btn btn-sm" onClick={() => setMarks(l => [...l, { type: 'stairs', label: 'Cầu thang', x: 20, y: 20, w: 100, h: 80 }])}><Plus size={14} /> Thêm mốc</button></div>
             </div>
-            <div className="row"><button className="btn btn-primary btn-sm" disabled={busy}>Lưu tầng</button><button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditFloor(null)}>Hủy</button></div>
+            <div className="row"><button className="btn btn-primary btn-sm" disabled={busy}>Lưu tầng</button><button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditFloor(null)}>Hủy</button>
+              {editFloor !== 'new' && <button type="button" className="btn btn-ghost btn-sm" style={{ marginLeft: 'auto', color: 'var(--danger, #b42318)' }} disabled={busy} onClick={async () => {
+                const f = editFloor;
+                if (!window.confirm(`Xóa ${f.name}? Chỉ xóa được khi tầng không còn phòng nào (kể cả phòng đã ngừng sử dụng).`)) return;
+                const ok = await run(() => del(`/admin/setup/floors/${f.id}`).then(() => true), 'Đã xóa tầng');
+                if (ok) { setEditFloor(null); setSelected(null); setFloorId(data.floors.find(x => x.id !== f.id)?.id ?? null); reload(); }
+              }}><Trash2 size={14} /> Xóa tầng</button>}</div>
           </form>
         )}
       </div>
