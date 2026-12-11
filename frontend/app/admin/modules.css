@@ -54,6 +54,29 @@
 .room-add { display: grid; grid-template-columns: auto 110px minmax(130px, 180px) minmax(110px, 150px) minmax(140px, 1fr) auto; gap: 10px; align-items: end; }
 .room-add > strong { align-self: center; }
 @media (max-width: 900px) { .room-add { grid-template-columns: 1fr 1fr; } .room-add > strong, .room-add-note { grid-column: 1 / -1; } }
+/* Nhân sự → Vai trò & quyền */
+.perm-roles { display: flex; flex-wrap: wrap; gap: 6px; }
+.perm-role { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border: 1px solid var(--line-strong); border-radius: 999px; background: #fff;
+  font-size: 13.5px; font-weight: 600; color: var(--ink-soft); cursor: pointer; }
+.perm-role:hover { color: var(--ink); border-color: var(--ink-soft); }
+.perm-role[aria-selected="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+.perm-role[aria-selected="true"] .tab-count { background: rgba(255, 255, 255, .2); color: #fff; }
+.perm-role.is-new { border-style: dashed; }
+.perm-dot { width: 7px; height: 7px; border-radius: 50%; background: #d9a441; }
+.perm-bar { position: sticky; top: 68px; z-index: 5; display: flex; justify-content: space-between; align-items: center; gap: 10px 16px; flex-wrap: wrap; padding: 10px 14px; }
+.perm-bar-info { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.perm-cols { columns: 270px; column-gap: 12px; }
+.perm-card { break-inside: avoid; margin-bottom: 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; overflow: hidden; }
+.perm-card > header { display: flex; align-items: center; gap: 8px; padding: 9px 12px; background: #faf9f5; border-bottom: 1px solid var(--line); }
+.perm-card > header strong { font-size: 13.5px; }
+.perm-all { margin-left: auto; border: 0; background: none; padding: 0; font-size: 12px; font-weight: 600; color: var(--ink-soft); text-decoration: underline; cursor: pointer; }
+.perm-all:hover { color: var(--ink); }
+.perm-item { display: grid; grid-template-columns: 18px 1fr; gap: 9px; align-items: start; padding: 6px 12px; font-size: 13.5px; line-height: 1.35; color: var(--ink-soft); cursor: pointer; }
+.perm-item:hover { background: #faf9f5; }
+.perm-item.is-on { color: var(--ink); font-weight: 500; }
+.perm-item input { width: 16px; height: 16px; margin: 1px 0 0; accent-color: var(--ink); }
+.perm-item:has(input:disabled) { cursor: default; }
+.perm-card.is-empty > header strong { color: var(--ink-soft); }
 .web-sec { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line); }
 .web-sec h3 { margin: 0; font-size: 14px; font-weight: 700; }
 .web-2col { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 12px; }

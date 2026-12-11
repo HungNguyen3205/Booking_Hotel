@@ -98,38 +98,67 @@ function RolesTab({ data, reload, canManage }: { data: Data; reload: () => void;
   const readOnly = !canManage || key === 'owner';
   const toggle = (p: string) => setDraft(d => ({ ...d, [key]: perms.includes(p) ? perms.filter(x => x !== p) : [...perms, p] }));
 
+  const groups = Object.entries(data.permission_groups);
+  const total = groups.reduce((n, [, items]) => n + Object.keys(items).length, 0);
+  const has = (p: string) => key === 'owner' || perms.includes(p);
+  const countOf = (r: { key: string; permissions: string[] }) => r.key === 'owner' ? total : (draft[r.key] ?? r.permissions).length;
+  const dirty = key === '__new' ? true : !!draft[key];
+  const setGroup = (ps: string[], on: boolean) => setDraft(d => ({ ...d, [key]: on ? [...new Set([...perms, ...ps])] : perms.filter(x => !ps.includes(x)) }));
+  async function save() {
+    const k = key === '__new' ? newKey : key;
+    const ok = await run(() => put(`/admin/roles/${k}`, { name: key === '__new' ? name : role?.name, permissions: perms }), 'Đã lưu quyền');
+    if (ok !== undefined) { setDraft({}); if (key === '__new') setKey(k); reload(); }
+  }
+
   return (
     <div className="mod-section">
-      <div className="row">
-        <select className="select" style={{ width: 'auto' }} value={key} onChange={e => setKey(e.target.value)}>
-          {data.roles.map(r => <option key={r.key} value={r.key}>{r.name}</option>)}
-          {canManage && <option value="__new">+ Vai trò mới…</option>}
-        </select>
-        {key === 'owner' && <span className="badge b-bronze"><ShieldCheck aria-hidden />Toàn quyền — không chỉnh sửa</span>}
+      <div className="perm-roles" role="tablist" aria-label="Vai trò">
+        {data.roles.map(r => (
+          <button key={r.key} type="button" role="tab" className="perm-role" aria-selected={r.key === key} onClick={() => setKey(r.key)}>
+            {r.key === 'owner' && <ShieldCheck size={14} aria-hidden />}{r.name}
+            <span className="tab-count">{countOf(r)}</span>{draft[r.key] && <span className="perm-dot" title="Có thay đổi chưa lưu" />}
+          </button>))}
+        {canManage && <button type="button" role="tab" className="perm-role is-new" aria-selected={key === '__new'} onClick={() => setKey('__new')}>+ Vai trò mới</button>}
       </div>
-      {key === '__new' && <div className="form-grid">
-        <label className="field"><span>Mã vai trò (chữ thường, gạch dưới)</span><input className="input" value={newKey} onChange={e => setNewKey(e.target.value)} pattern="[a-z_]{3,40}" /></label>
-        <label className="field"><span>Tên hiển thị</span><input className="input" value={name} onChange={e => setName(e.target.value)} /></label>
-      </div>}
-      <Notice kind="info">Quyền được kiểm tra ở backend cho từng thao tác — ẩn nút trên giao diện chỉ để gọn. Thay đổi quyền được ghi nhật ký.</Notice>
-      <div className="mod-perm-grid">
-        {Object.entries(data.permission_groups).map(([group, items]) => (
-          <div key={group} className="mod-perm-group">
-            <strong>{group}</strong>
-            {Object.entries(items).map(([p, label]) => (
-              <label key={p} className="check small"><input type="checkbox" checked={key === 'owner' || perms.includes(p)} disabled={readOnly} onChange={() => toggle(p)} /> {label}</label>
-            ))}
-          </div>
-        ))}
+
+      <div className="card perm-bar">
+        <div className="perm-bar-info">
+          {key === '__new' ? (
+            <div className="row" style={{ gap: 8 }}>
+              <input className="input" style={{ width: 200 }} value={name} onChange={e => setName(e.target.value)} placeholder="Tên vai trò (VD: Bảo vệ)" aria-label="Tên hiển thị" />
+              <input className="input" style={{ width: 200 }} value={newKey} onChange={e => setNewKey(e.target.value.toLowerCase())} pattern="[a-z_]{3,40}" placeholder="Mã (VD: bao_ve)" aria-label="Mã vai trò: chữ thường, gạch dưới" title="Chữ thường không dấu và gạch dưới, 3–40 ký tự" />
+            </div>
+          ) : <strong>{role?.name}</strong>}
+          <span className="small muted">{key === 'owner' ? 'Toàn quyền — không chỉnh sửa được' : <>Đã bật <strong>{perms.length}</strong>/{total} quyền</>}</span>
+          {dirty && !readOnly && key !== '__new' && <span className="badge b-amber">Chưa lưu</span>}
+        </div>
+        {!readOnly && <div className="row" style={{ gap: 6 }}>
+          {draft[key] && key !== '__new' && <button className="btn btn-ghost btn-sm" onClick={() => setDraft(d => { const n = { ...d }; delete n[key]; return n; })}>Hoàn tác</button>}
+          <button className="btn btn-primary btn-sm" disabled={busy || !dirty || (key === '__new' && (!/^[a-z_]{3,40}$/.test(newKey) || !name.trim()))} onClick={save}>Lưu quyền</button>
+        </div>}
       </div>
-      {!readOnly && <div className="row">
-        <button className="btn btn-primary" disabled={busy || (key === '__new' && (!newKey || !name))} onClick={async () => {
-          const k = key === '__new' ? newKey : key;
-          const ok = await run(() => put(`/admin/roles/${k}`, { name: key === '__new' ? name : role?.name, permissions: perms }), 'Đã lưu quyền');
-          if (ok !== undefined) { setDraft({}); if (key === '__new') setKey(k); reload(); }
-        }}>Lưu quyền</button>
-        {draft[key] && <button className="btn btn-ghost" onClick={() => setDraft(d => { const n = { ...d }; delete n[key]; return n; })}>Hoàn tác</button>}
-      </div>}
+
+      <div className="perm-cols">
+        {groups.map(([group, items]) => {
+          const ps = Object.keys(items);
+          const on = ps.filter(has).length;
+          return (
+            <section key={group} className={`perm-card ${on === 0 ? 'is-empty' : ''}`}>
+              <header>
+                <strong>{group}</strong>
+                <span className="tiny muted">{on}/{ps.length}</span>
+                {!readOnly && <button type="button" className="perm-all" onClick={() => setGroup(ps, on < ps.length)}>{on < ps.length ? 'Chọn hết' : 'Bỏ hết'}</button>}
+              </header>
+              {Object.entries(items).map(([p, label]) => (
+                <label key={p} className={`perm-item ${has(p) ? 'is-on' : ''}`}>
+                  <input type="checkbox" checked={has(p)} disabled={readOnly} onChange={() => toggle(p)} /><span>{label}</span>
+                </label>
+              ))}
+            </section>
+          );
+        })}
+      </div>
+      <p className="tiny muted">Quyền được máy chủ kiểm tra ở từng thao tác; mọi thay đổi quyền đều được ghi nhật ký.</p>
     </div>
   );
 }

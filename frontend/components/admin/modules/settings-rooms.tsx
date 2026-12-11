@@ -1,7 +1,7 @@
 'use client';
 
 import { PointerEvent as RPointerEvent, useMemo, useRef, useState } from 'react';
-import { Archive, ArchiveRestore, ImagePlus, Pencil, Plus, Save, Trash2, Undo2, Wrench, X } from 'lucide-react';
+import { Archive, ArchiveRestore, ImagePlus, LayoutGrid, Pencil, Plus, Save, Trash2, Undo2, Wrench, X } from 'lucide-react';
 import { useSession } from '@/components/admin/session';
 import { AvailabilityBadge } from '@/components/admin/badges';
 import { Empty, ErrorState, Loading, Notice, useAction, useLoad } from '@/components/ui';
@@ -53,6 +53,44 @@ function freeSpot(floor: Floor, rooms: Room[], w = 120, h = 90): { x: number; y:
   return null;
 }
 
+/**
+ * Xếp lại cả tầng thành hình chữ U gọn: cánh trái (cửa quay vào trong), đáy, cánh phải — mọi ô phòng bằng nhau,
+ * không ô nào đè lên nhau hay lên hành lang; sơ đồ tự rộng/cao thêm khi tầng có nhiều phòng.
+ */
+const RW = 190, RH = 110, GAP = 10, PAD = 40, COR = 60;
+function autoLayout(floor: Floor, rooms: Room[]) {
+  const byNo = (a: Room, b: Room) => a.number.localeCompare(b.number, 'vi', { numeric: true });
+  const left = rooms.filter(r => r.wing === 'left').sort(byNo);
+  const right = rooms.filter(r => r.wing === 'right').sort(byNo).reverse();   // số phòng chạy vòng theo chữ U
+  const base = rooms.filter(r => r.wing !== 'left' && r.wing !== 'right').sort(byNo);
+  const n = Math.max(left.length, right.length, 2);
+  const colW = PAD + RW + GAP;
+  const baseW = base.length ? base.length * (RW + GAP) - GAP : 0;
+  const inner = Math.max(baseW, 520);
+  const width = colW * 2 + inner;
+  const yCor = PAD + n * (RH + GAP);
+  const yBase = yCor + COR + GAP;
+  const height = yBase + RH + PAD;
+  const box = { map_w: RW, map_h: RH };
+  const baseX = Math.round((colW + (inner - baseW) / 2) / 10) * 10;
+  const out = [
+    ...left.map((r, i) => ({ id: r.id, floor_id: floor.id, map_x: PAD, map_y: PAD + i * (RH + GAP), ...box, door_side: 'e', wing: 'left' })),
+    ...right.map((r, i) => ({ id: r.id, floor_id: floor.id, map_x: width - PAD - RW, map_y: PAD + i * (RH + GAP), ...box, door_side: 'w', wing: 'right' })),
+    ...base.map((r, i) => ({ id: r.id, floor_id: floor.id, map_x: baseX + i * (RW + GAP), map_y: yBase, ...box, door_side: 'n', wing: 'base' })),
+  ];
+  const old = floor.landmarks ?? [];
+  const others = old.filter(m => m.type !== 'corridor' && m.type !== 'courtyard');
+  const landmarks: Landmark[] = [
+    { type: 'corridor', label: 'Hành lang', x: colW, y: PAD, w: COR, h: yCor - PAD },
+    { type: 'corridor', label: 'Hành lang', x: width - colW - COR, y: PAD, w: COR, h: yCor - PAD },
+    { type: 'corridor', label: 'Hành lang', x: colW, y: yCor, w: inner, h: COR },
+    { type: 'courtyard', label: old.find(m => m.type === 'courtyard')?.label ?? 'Khoảng giữa', x: colW + COR + GAP, y: PAD + 10, w: inner - 2 * (COR + GAP), h: yCor - PAD - 20 },
+    // Hai mốc khác đầu tiên (cầu thang, kho…) nằm ở hai góc dưới; các mốc còn lại giữ nguyên vị trí
+    ...others.map((m, i) => i === 0 ? { ...m, x: PAD, y: yBase, w: RW, h: RH } : i === 1 ? { ...m, x: width - PAD - RW, y: yBase, w: RW, h: RH } : m),
+  ];
+  return { rooms: out, width, height, landmarks };
+}
+
 function FloorRooms({ data, reload, canManage }: { data: Data; reload: () => void; canManage: boolean }) {
   const { busy, run } = useAction();
   const [floorId, setFloorId] = useState<number | null>(data.floors[0]?.id ?? null);
@@ -97,6 +135,20 @@ function FloorRooms({ data, reload, canManage }: { data: Data; reload: () => voi
     if (ok) { setSelected(null); reload(); }
   }
 
+  /** Lưu bố cục chữ U tự xếp cho một tầng (vị trí phòng + hành lang + kích thước sơ đồ). */
+  async function saveAuto(target: Floor, list: Room[]) {
+    const plan = autoLayout(target, list);
+    if (plan.rooms.length) await put('/admin/setup/layout', { rooms: plan.rooms });
+    await put(`/admin/setup/floors/${target.id}`, { name: target.name, level: target.level, map_width: plan.width, map_height: plan.height,
+      landmarks: plan.landmarks, layout_confirmed: target.layout_confirmed });
+    return true;
+  }
+  async function arrange(target: Floor) {
+    if (!window.confirm(`Tự sắp xếp lại ${target.name} theo hình chữ U (cánh trái · đáy · cánh phải), các ô phòng bằng nhau?\nVị trí đang kéo tay và hành lang hiện tại của tầng này sẽ được thay bằng bố cục mới.`)) return;
+    const ok = await run(() => saveAuto(target, data.rooms.filter(r => r.floor_id === target.id && !r.archived_at)), 'Đã sắp xếp lại sơ đồ');
+    if (ok) { setDraft({}); reload(); }
+  }
+
   const floorForm = editFloor && canManage && (
     <form className="inline-form" key={editFloor === 'new' ? 'new' : editFloor.id} onSubmit={async e => {
       e.preventDefault();
@@ -139,18 +191,26 @@ function FloorRooms({ data, reload, canManage }: { data: Data; reload: () => voi
       <form className="inline-form form-dense" key={r ? r.id : `new-${floor.id}`} onSubmit={async e => {
         e.preventDefault();
         const body: Record<string, unknown> = formValues(e.currentTarget, ['floor_id', 'room_type_id']);
-        if (!r) {
-          // Ô phòng mới giống hệt các phòng sẵn có: ưu tiên phòng cùng loại trên tầng, không có thì phòng bất kỳ của tầng
-          const peers = data.rooms.filter(x => x.floor_id === body.floor_id && !x.archived_at);
-          const like = peers.find(x => x.room_type_id === body.room_type_id) ?? peers[0];
-          const target = data.floors.find(x => x.id === body.floor_id) ?? floor;
-          const w = like?.map_w ?? 120, h = like?.map_h ?? 90;
-          const spot = freeSpot(target, peers, w, h) ?? (like ? { x: like.map_x + 30, y: like.map_y + 30 } : { x: 20, y: 20 });
-          Object.assign(body, { map_x: spot.x, map_y: spot.y, map_w: w, map_h: h, door_side: like?.door_side ?? 's', wing: like?.wing ?? null,
-            sort: Math.max(0, ...peers.map(x => x.sort ?? 0)) + 1 });
+        if (r) {
+          const saved = await run(() => put<Room>(`/admin/setup/rooms/${r.id}`, body), 'Đã lưu phòng');
+          if (saved !== undefined) { setRoomForm(null); if (saved?.id) { setFloorId(saved.floor_id); setSelected(saved.id); } reload(); }
+          return;
         }
-        const saved = await run(() => r ? put<Room>(`/admin/setup/rooms/${r.id}`, body) : post<Room>('/admin/setup/rooms', body), r ? 'Đã lưu phòng' : 'Đã thêm phòng — kéo ô phòng trên sơ đồ để đặt đúng vị trí');
-        if (saved !== undefined) { setRoomForm(null); if (saved?.id) { setFloorId(saved.floor_id); setSelected(saved.id); } reload(); }
+        const peers = data.rooms.filter(x => x.floor_id === body.floor_id && !x.archived_at);
+        const target = data.floors.find(x => x.id === body.floor_id) ?? floor;
+        const auto = !target.layout_confirmed;   // sơ đồ chưa khớp mặt bằng thực tế: hệ thống tự xếp cho gọn
+        const like = peers.find(x => x.room_type_id === body.room_type_id) ?? peers[0];
+        const fewest = (['left', 'right', 'base'] as const).map(w => ({ w, n: peers.filter(x => (x.wing ?? 'base') === w).length })).sort((p, q) => p.n - q.n)[0].w;
+        const w = auto ? RW : like?.map_w ?? 120, h = auto ? RH : like?.map_h ?? 90;
+        const spot = freeSpot(target, peers, w, h) ?? (like ? { x: like.map_x + 30, y: like.map_y + 30 } : { x: 20, y: 20 });
+        Object.assign(body, { map_x: spot.x, map_y: spot.y, map_w: w, map_h: h, door_side: like?.door_side ?? 's', wing: auto ? fewest : like?.wing ?? null,
+          sort: Math.max(0, ...peers.map(x => x.sort ?? 0)) + 1 });
+        const saved = await run(async () => {
+          const room = await post<Room>('/admin/setup/rooms', body);
+          if (auto) await saveAuto(target, [...peers, room]);
+          return room;
+        }, auto ? 'Đã thêm phòng và xếp lại sơ đồ cho gọn' : 'Đã thêm phòng — kéo ô phòng trên sơ đồ để đặt đúng vị trí');
+        if (saved !== undefined) { setRoomForm(null); setDraft({}); if (saved?.id) { setFloorId(saved.floor_id); setSelected(saved.id); } reload(); }
       }}>
         <div className="room-add">
           <strong className="small">{r ? `Sửa phòng ${r.number}` : 'Phòng mới'}</strong>
@@ -161,7 +221,9 @@ function FloorRooms({ data, reload, canManage }: { data: Data; reload: () => voi
           <span className="row" style={{ gap: 6 }}><button className="btn btn-primary btn-sm" disabled={busy || !data.room_types.length}>{r ? 'Lưu' : 'Thêm'}</button>
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => setRoomForm(null)}>Hủy</button></span>
         </div>
-        {!r && <p className="tiny muted">Ô phòng mới có cùng kích thước, hướng cửa với các phòng cùng loại trên tầng và tự nằm vào chỗ trống — chỉ cần kéo tới đúng vị trí rồi bấm “Lưu bố cục”.</p>}
+        {!r && <p className="tiny muted">{floor.layout_confirmed
+          ? 'Ô phòng mới có cùng kích thước với phòng cùng loại và tự nằm vào chỗ trống — kéo tới đúng vị trí rồi bấm “Lưu bố cục”.'
+          : 'Sơ đồ tự xếp lại theo hình chữ U sau khi thêm: phòng mới vào dãy đang ít phòng nhất, các ô bằng nhau, không đè lên nhau. Muốn đổi dãy: bấm ô phòng → chọn “Dãy” → “Tự sắp xếp”.'}</p>}
         {!data.room_types.length && <p className="small" style={{ color: 'var(--red-ink)' }}>Chưa có loại phòng — thêm loại phòng ở khung bên dưới trước.</p>}
       </form>
     );
@@ -222,7 +284,10 @@ function FloorRooms({ data, reload, canManage }: { data: Data; reload: () => voi
                 ))}
               </svg>
               <div className="floor-bar">
-                <span className="tiny muted">{canManage ? 'Kéo ô phòng để di chuyển · viền đồng = chưa lưu · vạch đậm = cửa phòng' : 'Chỉ xem.'}</span>
+                <span className="row" style={{ gap: 10 }}>
+                  {canManage && <button type="button" className="btn btn-sm" disabled={busy} onClick={() => arrange(floor)} title="Xếp lại cả tầng thành hình chữ U gọn, các ô phòng bằng nhau"><LayoutGrid size={14} /> Tự sắp xếp</button>}
+                  <span className="tiny muted">{canManage ? 'Kéo ô phòng để di chuyển · viền đồng = chưa lưu · vạch đậm = cửa phòng' : 'Chỉ xem.'}</span>
+                </span>
                 {canManage && dirty && <div className="row" style={{ gap: 6 }}>
                   <button className="btn btn-primary btn-sm" disabled={busy} onClick={async () => {
                     const rows = Object.entries(draft).map(([id, p]) => { const r = data.rooms.find(x => x.id === Number(id))!; const m = { ...r, ...p };
