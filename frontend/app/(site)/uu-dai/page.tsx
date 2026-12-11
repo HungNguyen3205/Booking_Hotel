@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { PHOTOS } from '@/lib/glg-photos';
+import { sitePhotos } from '@/lib/glg-photos';
+import { getSite } from '@/lib/site-api';
 import { getPosts } from '@/lib/site-api';
 import { PageHero, Unavailable } from '@/components/site/common';
 import { PostList } from '@/components/site/PostList';
@@ -14,6 +15,7 @@ export const metadata: Metadata = {
 };
 
 export default async function OffersPage() {
+  const PHOTOS = sitePhotos((await getSite())?.site.photos);
   const posts = await getPosts('offer');
   return (
     <>

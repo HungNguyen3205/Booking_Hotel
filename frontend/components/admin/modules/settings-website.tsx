@@ -7,6 +7,7 @@ import { api, get, post, put } from '@/lib/api';
 import { dateVN } from '@/lib/format';
 import { formValues } from './common';
 import { SaveCard, useSettings } from './settings-hotel';
+import { SitePhotos } from './settings-site-photos';
 
 type Post = { id: number; type: 'article' | 'offer'; slug: string; title: string; excerpt: string | null; body: string; cover: string | null; cover_alt: string | null;
   valid_from: string | null; valid_to: string | null; status: 'draft' | 'published'; published_at: string | null };
@@ -74,6 +75,8 @@ export function WebsiteSetup() {
             <input type="file" hidden accept="image/jpeg,image/png,image/webp" onChange={e => { const f = e.target.files?.[0]; if (f) uploadTo(url => setGallery([...gal, { url, alt: '' }]), f); e.target.value = ''; }} /></label>
         </div>
       </SaveCard>
+
+      <SitePhotos saved={site.photos} onSaved={() => s.reload(true)} />
 
       <div className="card">
         <div className="card-head"><h2><FileText size={15} /> Bài viết & ưu đãi</h2><button className="btn btn-sm" onClick={() => { setEdit('new'); setCover(''); }}><Plus size={14} /> Viết bài</button></div>

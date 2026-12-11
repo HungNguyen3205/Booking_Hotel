@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { PHOTOS } from '@/lib/glg-photos';
+import { albums, amenityPhotos, sitePhotos, un, type GlgPhoto } from '@/lib/glg-photos';
 import { getSite } from '@/lib/site-api';
 import { PageHero, RoomCard, Unavailable } from '@/components/site/common';
 import { SearchForm } from '@/components/site/SearchForm';
@@ -14,6 +14,7 @@ export const metadata: Metadata = {
 
 export default async function RoomsPage() {
   const data = await getSite();
+  const PHOTOS = sitePhotos(data?.site.photos);
   return (
     <>
       <PageHero eyebrow="Phòng nghỉ" title="Loại phòng" photo={PHOTOS.phongTranhVinh} note="Một căn phòng màu biển" intro="Giá hiển thị là giá tham khảo theo đêm; giá chính xác theo ngày và số khách được tính khi bạn chọn ngày lưu trú." />

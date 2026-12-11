@@ -73,6 +73,8 @@ class Settings
             'map_url' => 'https://maps.app.goo.gl/JUdmVw6dbFGhWsB49', // GLG Hotel - Coffee & Spa trên Google Maps (khách sạn cung cấp)
             'zalo' => 'https://zalo.me/0903558855',
             'facebook' => '',
+            // Ảnh khách sạn thay cho ảnh gốc trên website, theo mã vị trí (frontend/lib/glg-photos.ts): mã => [url, alt, note]
+            'photos' => [],
         ],
     ];
 
@@ -94,7 +96,14 @@ class Settings
     {
         $propertyId ??= Context::propertyId();
         $merged = array_replace(self::get($key, $propertyId), $value);
-        Setting::updateOrCreate(['property_id' => $propertyId, 'key' => $key], ['value' => $merged]);
+        // Bảng settings không có cột id (khóa là property_id + key) nên không dùng updateOrCreate/save():
+        // Eloquent sẽ cập nhật theo "where id is null" — MySQL báo lỗi thiếu cột, SQLite thì âm thầm không ghi gì.
+        $row = Setting::where('property_id', $propertyId)->where('key', $key);
+        if ($row->exists()) {
+            $row->update(['value' => json_encode($merged, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+        } else {
+            Setting::create(['property_id' => $propertyId, 'key' => $key, 'value' => $merged]);
+        }
         return $merged;
     }
 }

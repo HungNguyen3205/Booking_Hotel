@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Image from 'next/image';
 import { Clock, Mail, MapPin, Phone } from 'lucide-react';
-import { PHOTOS } from '@/lib/glg-photos';
+import { albums, amenityPhotos, sitePhotos, un } from '@/lib/glg-photos';
 import { getSite } from '@/lib/site-api';
 import { PageHero, Unavailable } from '@/components/site/common';
 import { telHref, zaloHref } from '@/components/site/ContactDock';
@@ -16,6 +16,7 @@ export const metadata: Metadata = {
 
 export default async function ContactPage() {
   const data = await getSite();
+  const PHOTOS = sitePhotos(data?.site.photos);
   const h = data?.hotel;
   const s = data?.site;
   return (
@@ -39,7 +40,7 @@ export default async function ContactPage() {
             </div>
           </div>
         )}
-        <div className="photo photo-arch"><Image src={PHOTOS.matTienPho.src} alt={PHOTOS.matTienPho.alt} fill sizes="(max-width: 960px) 100vw, 520px" /></div>
+        <div className="photo photo-arch"><Image {...un(PHOTOS.matTienPho)} src={PHOTOS.matTienPho.src} alt={PHOTOS.matTienPho.alt} fill sizes="(max-width: 960px) 100vw, 520px" /></div>
       </section>
     </>
   );

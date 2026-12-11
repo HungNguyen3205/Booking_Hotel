@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { ArrowDown, ArrowRight, Clock, MapPin } from 'lucide-react';
 import { getSite, SITE_URL } from '@/lib/site-api';
 import { OG_BASE, OG_IMAGE, SEO_DESCRIPTION, SEO_TITLE } from '@/lib/seo';
-import { AMENITY_PHOTOS, PHOTOS, type GlgPhoto } from '@/lib/glg-photos';
+import { albums, amenityPhotos, sitePhotos, un, type GlgPhoto, type PhotoSet } from '@/lib/glg-photos';
 import { JsonLd, Unavailable } from '@/components/site/common';
 import { AmenityIcon } from '@/components/site/AmenityIcon';
 import { SearchForm } from '@/components/site/SearchForm';
@@ -21,7 +21,7 @@ export const metadata: Metadata = {
 };
 
 /** "Một vòng GLG": đi từ cổng vào tới phòng — mỗi khung một hình dạng khác nhau. */
-const JOURNEY: { photo: GlgPhoto; shape: string; title: string; line: string }[] = [
+const journey = (PHOTOS: PhotoSet): { photo: GlgPhoto; shape: string; title: string; line: string }[] => [
   { photo: PHOTOS.congMaiLa, shape: 'arch', title: 'Cổng mái lá', line: 'Bảng gỗ khắc chữ, khung tre và tán cây xanh đón bạn từ vỉa hè.' },
   { photo: PHOTOS.hienNhaChim, shape: 'tilt', title: 'Hiên nhà chim', line: 'Những ngôi nhà chim gỗ đủ màu treo dưới mái lá.' },
   { photo: PHOTOS.quayThuyenKen, shape: 'wide', title: 'Quầy lễ tân hình thuyền', line: 'Một chiếc thuyền tre, bánh lái, mỏ neo và cả máy hát đĩa cổ.' },
@@ -31,7 +31,7 @@ const JOURNEY: { photo: GlgPhoto; shape: string; title: string; line: string }[]
   { photo: PHOTOS.phongHaiGiuong, shape: 'wide', title: 'Một căn phòng màu biển', line: 'Tranh vịnh biển, gương tròn và ánh sáng từ ô cửa.' },
 ];
 
-const WALL: { photo: GlgPhoto; cls: string }[] = [
+const wall = (PHOTOS: PhotoSet): { photo: GlgPhoto; cls: string }[] => [
   { photo: PHOTOS.kemY, cls: 'pw-1' },
   { photo: PHOTOS.congKidsDoc, cls: 'pw-2' },
   { photo: PHOTOS.dacSanHueDoc, cls: 'pw-3' },
@@ -55,6 +55,10 @@ function Tape({ words, className }: { words: string[]; className: string }) {
 
 export default async function HomePage() {
   const data = await getSite();
+  const PHOTOS = sitePhotos(data?.site.photos);
+  const JOURNEY = journey(PHOTOS);
+  const WALL = wall(PHOTOS);
+  const AMENITY_PHOTOS = amenityPhotos(PHOTOS);
   const site = data?.site;
   const hotel = data?.hotel;
   const amenities = site?.amenities ?? [];
@@ -95,17 +99,17 @@ export default async function HomePage() {
 
           <div className="h-collage">
             <figure className="cut cut-arch">
-              <Image src={PHOTOS.congMaiLa.src} alt={PHOTOS.congMaiLa.alt} fill preload sizes="(max-width: 900px) 70vw, 420px" />
+              <Image {...un(PHOTOS.congMaiLa)} src={PHOTOS.congMaiLa.src} alt={PHOTOS.congMaiLa.alt} fill preload sizes="(max-width: 900px) 70vw, 420px" />
             </figure>
             <figure className="cut cut-round">
-              <Image src={PHOTOS.spaSofa.sm} alt={PHOTOS.spaSofa.alt} fill sizes="(max-width: 900px) 40vw, 240px" />
+              <Image {...un(PHOTOS.spaSofa)} src={PHOTOS.spaSofa.sm} alt={PHOTOS.spaSofa.alt} fill sizes="(max-width: 900px) 40vw, 240px" />
             </figure>
             <figure className="cut cut-polaroid">
-              <div className="polaroid-img"><Image src={PHOTOS.vanLuotDoc.sm} alt={PHOTOS.vanLuotDoc.alt} fill sizes="(max-width: 900px) 36vw, 200px" /></div>
+              <div className="polaroid-img"><Image {...un(PHOTOS.vanLuotDoc)} src={PHOTOS.vanLuotDoc.sm} alt={PHOTOS.vanLuotDoc.alt} fill sizes="(max-width: 900px) 36vw, 200px" /></div>
               <figcaption className="hand">Check in Đà Nẵng!</figcaption>
             </figure>
             <figure className="cut cut-stamp">
-              <div className="stamp-img"><Image src={PHOTOS.phongTranhVinh.sm} alt={PHOTOS.phongTranhVinh.alt} fill sizes="(max-width: 900px) 34vw, 190px" /></div>
+              <div className="stamp-img"><Image {...un(PHOTOS.phongTranhVinh)} src={PHOTOS.phongTranhVinh.sm} alt={PHOTOS.phongTranhVinh.alt} fill sizes="(max-width: 900px) 34vw, 190px" /></div>
             </figure>
             <CircleText id="ct-hero" className="h-badge" text="GLG HOTEL & SPA ✺ 1081 NGÔ QUYỀN ✺ ĐÀ NẴNG ✺ ">
               <img src="/images/glg/logo.webp" alt="" width={84} height={84} />
@@ -138,7 +142,7 @@ export default async function HomePage() {
             {JOURNEY.map((j, i) => (
               <li key={j.title} className={`jframe jf-${j.shape}`}>
                 <div className="jframe-img">
-                  <Image src={j.photo.src} alt={j.photo.alt} fill sizes="(max-width: 700px) 80vw, 520px" />
+                  <Image {...un(j.photo)} src={j.photo.src} alt={j.photo.alt} fill sizes="(max-width: 700px) 80vw, 520px" />
                 </div>
                 <div className="jframe-cap">
                   <span className="jframe-no">{String(i + 1).padStart(2, '0')}</span>
@@ -192,7 +196,7 @@ export default async function HomePage() {
                 return (
                   <article key={a.title} className={`blob-item ${ph ? 'has-photo' : 'no-photo'} b-${i % 4}`}>
                     {ph ? (
-                      <div className="blob-img"><Image src={ph.src} alt={ph.alt} fill sizes="(max-width: 800px) 90vw, 560px" /></div>
+                      <div className="blob-img"><Image {...un(ph)} src={ph.src} alt={ph.alt} fill sizes="(max-width: 800px) 90vw, 560px" /></div>
                     ) : (
                       <div className="blob-sticker" aria-hidden><AmenityIcon name={a.icon} /></div>
                     )}
@@ -237,7 +241,7 @@ export default async function HomePage() {
           <div className="pwall">
             {WALL.map(w => (
               <figure key={w.photo.src} className={`pol ${w.cls}`}>
-                <div className="pol-img"><Image src={w.photo.sm} alt={w.photo.alt} fill sizes="(max-width: 700px) 46vw, 260px" /></div>
+                <div className="pol-img"><Image {...un(w.photo)} src={w.photo.sm} alt={w.photo.alt} fill sizes="(max-width: 700px) 46vw, 260px" /></div>
                 <figcaption className="hand">{w.photo.note}</figcaption>
               </figure>
             ))}
@@ -269,7 +273,7 @@ export default async function HomePage() {
             </div>
             <div className="pcard-side">
               <div className="pcard-top">
-                <div className="pcard-stamp"><div className="stamp-img"><Image src={PHOTOS.matTienPho.sm} alt={PHOTOS.matTienPho.alt} fill sizes="140px" /></div></div>
+                <div className="pcard-stamp"><div className="stamp-img"><Image {...un(PHOTOS.matTienPho)} src={PHOTOS.matTienPho.sm} alt={PHOTOS.matTienPho.alt} fill sizes="140px" /></div></div>
                 <div className="pcard-postmark" aria-hidden><span>ĐÀ NẴNG</span><strong>GLG</strong><span>VIỆT NAM</span></div>
               </div>
               <h3>Chọn ngày cho chuyến đi</h3>

@@ -519,6 +519,22 @@ class OperationsTest extends TestCase
         $this->assertSame('0933111222', $emailOnly->fresh()->phone);
     }
 
+    public function test_owner_replaces_website_photos_and_public_site_serves_them(): void
+    {
+        $photo = ['url' => '/api/media/anh-sanh.webp', 'alt' => 'Sảnh tầng trệt nhìn từ cửa chính', 'note' => 'Sảnh'];
+        $this->actingAs($this->staff('receptionist'))->putJson('/api/admin/setup/settings/site', ['photos' => ['congMaiLa' => $photo]])->assertStatus(403);
+        $this->actingAs($this->owner)->putJson('/api/admin/setup/settings/site', ['photos' => ['congMaiLa' => ['url' => 'https://example.test/a.jpg', 'alt' => 'x']]])->assertStatus(422);
+        $this->actingAs($this->owner)->putJson('/api/admin/setup/settings/site', ['photos' => ['congMaiLa' => ['url' => '/api/media/a.webp', 'alt' => '']]])->assertStatus(422);
+        $this->actingAs($this->owner)->putJson('/api/admin/setup/settings/site', ['photos' => ['congMaiLa' => $photo]])->assertSuccessful();
+        $this->getJson('/api/public/site')->assertSuccessful()->assertJsonPath('site.photos.congMaiLa.url', '/api/media/anh-sanh.webp');
+        // Lưu nội dung khác của website không làm mất ảnh đã thay
+        $this->actingAs($this->owner)->putJson('/api/admin/setup/settings/site', ['tagline' => 'Hotel · Spa'])->assertSuccessful();
+        $this->getJson('/api/public/site')->assertJsonPath('site.photos.congMaiLa.alt', 'Sảnh tầng trệt nhìn từ cửa chính')->assertJsonPath('site.tagline', 'Hotel · Spa');
+        // "Dùng lại ảnh gốc": gửi danh sách không còn vị trí đó
+        $this->actingAs($this->owner)->putJson('/api/admin/setup/settings/site', ['photos' => []])->assertSuccessful();
+        $this->getJson('/api/public/site')->assertJsonMissingPath('site.photos.congMaiLa');
+    }
+
     public function test_room_block_prevents_sale_and_cannot_overlap_bookings(): void
     {
         $room = $this->roomNo('304');

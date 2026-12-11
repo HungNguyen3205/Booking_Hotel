@@ -2,7 +2,7 @@
 // Chú thích chỉ mô tả những gì nhìn thấy trong ảnh — không gán ảnh phòng cho một loại phòng cụ thể.
 // Mỗi ảnh có 2 cỡ: `<tên>.webp` (rộng 1600px) và `<tên>-sm.webp` (760px).
 
-export type GlgPhoto = { src: string; sm: string; alt: string; note: string };
+export type GlgPhoto = { src: string; sm: string; alt: string; note: string; custom?: boolean };
 
 const p = (name: string, alt: string, note: string): GlgPhoto => ({
   src: `/images/glg/v2/${name}.webp`, sm: `/images/glg/v2/${name}-sm.webp`, alt, note,
@@ -45,10 +45,53 @@ export const PHOTOS = {
   phongTam: p('phong-tam', 'Phòng tắm lát gạch kem với vòi sen, bồn rửa và gương', 'Phòng tắm'),
 } satisfies Record<string, GlgPhoto>;
 
+export type PhotoKey = keyof typeof PHOTOS;
+export type PhotoSet = Record<PhotoKey, GlgPhoto>;
+/** Ảnh khách sạn thay trong trang quản trị (Cấu hình → Website → Ảnh trên website), theo mã vị trí. */
+export type PhotoOverrides = Record<string, { url: string; alt: string; note?: string | null }>;
+
+/** Bộ ảnh dùng trên website: ảnh gốc, vị trí nào khách sạn đã thay thì dùng ảnh đã thay. */
+export function sitePhotos(overrides?: PhotoOverrides | unknown[] | null): PhotoSet {
+  const out: PhotoSet = { ...PHOTOS };
+  if (!overrides || Array.isArray(overrides)) return out;
+  for (const key of Object.keys(PHOTOS) as PhotoKey[]) {
+    const o = overrides[key];
+    if (o?.url) out[key] = { src: o.url, sm: o.url, alt: o.alt || PHOTOS[key].alt, note: o.note || PHOTOS[key].note, custom: true };
+  }
+  return out;
+}
+
+/** Ảnh tải lên được phục vụ qua /api/media nên không đi qua bộ tối ưu ảnh của Next. */
+export const un = (p: GlgPhoto) => (p.custom ? { unoptimized: true } : {});
+
+/** Nơi ảnh xuất hiện ngoài trang Thư viện ảnh (mọi ảnh đều có trong Thư viện) — để người quản trị biết đang sửa ảnh nào. */
+export const PHOTO_USAGE: Partial<Record<PhotoKey, string>> = {
+  congMaiLa: 'Trang chủ (ảnh lớn mở đầu, “Một vòng GLG”) · tiêu đề trang Giới thiệu và Liên hệ · Thư viện ảnh',
+  matTienPho: 'Trang chủ (thẻ liên hệ) · trang Liên hệ · Thư viện ảnh',
+  hienNhaChim: 'Trang chủ (“Một vòng GLG”) · trang Giới thiệu · tiêu đề Thư viện ảnh',
+  bienGoDoc: 'Tiêu đề trang Bài viết · trang Giới thiệu · Thư viện ảnh',
+  congKidsDoc: 'Trang chủ (tường ảnh) · Thư viện ảnh',
+  khuKidsTrong: 'Mục tiện ích Kids (Trang chủ, Tiện ích) · Thư viện ảnh',
+  tuongVanLuot: 'Trang chủ (tường ảnh) · Thư viện ảnh',
+  vanLuotDoc: 'Trang chủ (ảnh mở đầu, “Một vòng GLG”) · trang Giới thiệu · Thư viện ảnh',
+  gocCayDoc: 'Trang chủ (tường ảnh) · Thư viện ảnh',
+  matTienMocSpa: 'Trang chủ (tường ảnh) · Thư viện ảnh',
+  spaSanhMan: 'Trang chủ (“Một vòng GLG”) · trang Tiện ích · Thư viện ảnh',
+  quayThuyen: 'Trang Giới thiệu · Thư viện ảnh',
+  spaSofa: 'Trang chủ (ảnh mở đầu, mục tiện ích Spa) · tiêu đề trang Tiện ích · Thư viện ảnh',
+  dacSanHueDoc: 'Trang chủ (tường ảnh) · Thư viện ảnh',
+  quayThuyenKen: 'Trang chủ (“Một vòng GLG”) · ảnh nền trang Đặt phòng · Thư viện ảnh',
+  kemY: 'Trang chủ (tường ảnh, mục tiện ích Coffee) · tiêu đề trang Ưu đãi · Thư viện ảnh',
+  hanhLang: 'Trang chủ (“Một vòng GLG”) · Thư viện ảnh',
+  phongHaiGiuong: 'Trang chủ (“Một vòng GLG”) · Thư viện ảnh',
+  phongTranhVinh: 'Trang chủ (ảnh mở đầu) · tiêu đề trang Phòng nghỉ · Thư viện ảnh',
+  gocGheDoc: 'Trang chủ (tường ảnh) · trang Giới thiệu · Thư viện ảnh',
+};
+
 export type AlbumDef = { title: string; note: string; photos: GlgPhoto[] };
 
 /** Album ảnh thực tế cho trang Thư viện. */
-export const ALBUMS: AlbumDef[] = [
+export const albums = (PHOTOS: PhotoSet): AlbumDef[] => [
   { title: 'Lối vào & mặt tiền', note: 'Mái lá, cổng tre, nhà chim gỗ và những tấm biển vẽ tay',
     photos: [PHOTOS.congMaiLa, PHOTOS.hienNhaChim, PHOTOS.bienGoDoc, PHOTOS.matTienPho, PHOTOS.bacTamCap, PHOTOS.viaHeDoc, PHOTOS.gocCayDoc, PHOTOS.matTienMocSpa] },
   { title: 'Sảnh & quầy thuyền tre', note: 'Sàn xanh biển, cột vàng, quầy lễ tân hình chiếc thuyền',
@@ -62,8 +105,8 @@ export const ALBUMS: AlbumDef[] = [
 ];
 
 /** Ảnh minh họa cho tiện ích theo mã icon trong cài đặt; tiện ích không có ảnh thật thì hiển thị bằng chữ. */
-export const AMENITY_PHOTOS: Record<string, GlgPhoto> = {
+export const amenityPhotos = (PHOTOS: PhotoSet): Record<string, GlgPhoto> => ({
   spa: PHOTOS.spaSofa,
   kids: PHOTOS.khuKidsTrong,
   coffee: PHOTOS.kemY,
-};
+});

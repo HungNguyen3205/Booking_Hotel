@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import Image from 'next/image';
 import { Suspense } from 'react';
-import { PHOTOS } from '@/lib/glg-photos';
+import { sitePhotos, un } from '@/lib/glg-photos';
+import { getSite } from '@/lib/site-api';
 import { BookingFlow } from '@/components/site/BookingFlow';
 import { Loading } from '@/components/ui';
 
@@ -11,13 +12,14 @@ export const metadata: Metadata = {
   alternates: { canonical: '/dat-phong' },
 };
 
-export default function BookingPage() {
+export default async function BookingPage() {
+  const PHOTOS = sitePhotos((await getSite())?.site.photos);
   return (
     <>
       {/* Dải ảnh thật (quầy lễ tân hình thuyền tre) làm nền; khung tìm phòng dạng "vé lưu trú" nằm đè lên mép dưới. */}
       <section className="book-hero">
         <div className="book-hero-media" aria-hidden>
-          <Image src={PHOTOS.quayThuyenKen.src} alt="" fill sizes="100vw" fetchPriority="low" />
+          <Image {...un(PHOTOS.quayThuyenKen)} src={PHOTOS.quayThuyenKen.src} alt="" fill sizes="100vw" fetchPriority="low" />
         </div>
         <div className="wrap book-hero-text">
           <div className="eyebrow">Đặt phòng trực tiếp</div>

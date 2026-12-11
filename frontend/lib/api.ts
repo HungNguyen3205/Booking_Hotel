@@ -71,7 +71,7 @@ export async function api<T = unknown>(path: string, method = 'GET', body?: unkn
     const first = Object.values(fields).flat()[0];
     // 419/429 do framework trả về với thông điệp tiếng Anh ("Too Many Attempts.") — luôn dùng câu tiếng Việt
     const fixed = response.status === 419 || response.status === 429 ? STATUS_TEXT[response.status] : null;
-    const message = fixed || first || (response.status >= 500 ? 'Máy chủ gặp lỗi. Vui lòng thử lại.' : payload?.message) || STATUS_TEXT[response.status] || 'Có lỗi xảy ra.';
+    const message = fixed || first || (response.status >= 500 ? `Máy chủ gặp lỗi (mã ${response.status}). Vui lòng thử lại.` : payload?.message) || STATUS_TEXT[response.status] || 'Có lỗi xảy ra.';
     if (response.status === 401 && typeof window !== 'undefined' && window.location.pathname.startsWith('/admin') && !path.startsWith('/login')) {
       window.dispatchEvent(new CustomEvent('glg:unauthorized'));
     }

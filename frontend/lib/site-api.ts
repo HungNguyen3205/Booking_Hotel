@@ -17,6 +17,7 @@ export type SiteData = {
   site: {
     tagline: string; hero_title: string; hero_subtitle: string; about: string; map_url: string; zalo: string; facebook: string;
     amenities: { icon: string; title: string; text: string }[]; gallery: { url: string; alt: string }[];
+    photos?: Record<string, { url: string; alt: string; note?: string | null }> | unknown[];
   };
   policies: { booking: string; cancellation: string; privacy: string };
   room_types: RoomType[];

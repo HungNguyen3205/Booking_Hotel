@@ -65,7 +65,9 @@ class SetupController extends Controller
                 'about' => 'nullable|string|max:10000', 'amenities' => 'array', 'amenities.*.title' => 'required|string|max:120',
                 'amenities.*.text' => 'nullable|string|max:300', 'amenities.*.icon' => 'nullable|string|max:20',
                 'gallery' => 'array', 'gallery.*.url' => 'required|string|max:300', 'gallery.*.alt' => 'required|string|max:300',
-                'map_url' => 'nullable|url|max:500', 'zalo' => 'nullable|string|max:100', 'facebook' => 'nullable|url|max:300'],
+                'map_url' => 'nullable|url|max:500', 'zalo' => 'nullable|string|max:100', 'facebook' => 'nullable|url|max:300',
+                'photos' => 'array|max:80', 'photos.*.url' => ['required', 'string', 'max:300', 'regex:#^/(api/media|images)/[A-Za-z0-9._/-]+$#'],
+                'photos.*.alt' => 'required|string|max:300', 'photos.*.note' => 'nullable|string|max:60'],
         };
         $d = $request->validate($rules);
         if ($group === 'payment_qr' && !empty($d['enabled'])) {

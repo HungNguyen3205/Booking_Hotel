@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { AlertTriangle, BedDouble, Clock, ImageOff, Mail, MapPin, Maximize, MessageCircle, Phone, Users } from 'lucide-react';
 import type { RoomType, SiteData } from '@/lib/site-api';
 import { money } from '@/lib/format';
-import type { GlgPhoto } from '@/lib/glg-photos';
+import { un, type GlgPhoto } from '@/lib/glg-photos';
 import { RoomPlate } from './RoomPlate';
 import { telHref, zaloHref } from './ContactDock';
 import { SEO_DESCRIPTION } from '@/lib/seo';
@@ -133,7 +133,7 @@ export function PageHero({ eyebrow, title, intro, photo, note }: { eyebrow?: str
         </div>
         {photo && (
           <figure className="page-hero-pol">
-            <div className="pol-img"><Image src={photo.sm} alt={photo.alt} fill preload sizes="(max-width: 760px) 60vw, 300px" /></div>
+            <div className="pol-img"><Image {...un(photo)} src={photo.sm} alt={photo.alt} fill preload sizes="(max-width: 760px) 60vw, 300px" /></div>
             <figcaption className="hand">{note ?? photo.note}</figcaption>
           </figure>
         )}

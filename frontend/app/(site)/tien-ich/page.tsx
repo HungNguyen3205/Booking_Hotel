@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Image from 'next/image';
 import { getSite } from '@/lib/site-api';
-import { AMENITY_PHOTOS, PHOTOS } from '@/lib/glg-photos';
+import { albums, amenityPhotos, sitePhotos, un, type GlgPhoto } from '@/lib/glg-photos';
 import { PageHero, Unavailable } from '@/components/site/common';
 import { AmenityIcon } from '@/components/site/AmenityIcon';
 
@@ -15,6 +15,8 @@ export const metadata: Metadata = {
 
 export default async function AmenitiesPage() {
   const data = await getSite();
+  const PHOTOS = sitePhotos(data?.site.photos);
+  const AMENITY_PHOTOS = amenityPhotos(PHOTOS);
   const amenities = data?.site.amenities ?? [];
   return (
     <>
@@ -28,7 +30,7 @@ export default async function AmenitiesPage() {
               const ph = AMENITY_PHOTOS[a.icon];
               return (
                 <article key={a.title} className={`blob-item ${ph ? 'has-photo' : 'no-photo'} b-${i % 4}`}>
-                  {ph ? <div className="blob-img"><Image src={ph.src} alt={ph.alt} fill sizes="(max-width: 800px) 90vw, 560px" /></div>
+                  {ph ? <div className="blob-img"><Image {...un(ph)} src={ph.src} alt={ph.alt} fill sizes="(max-width: 800px) 90vw, 560px" /></div>
                     : <div className="blob-sticker" aria-hidden><AmenityIcon name={a.icon} /></div>}
                   <div className="blob-text">
                     <span className="blob-no">{String(i + 1).padStart(2, '0')}</span>
@@ -41,7 +43,7 @@ export default async function AmenitiesPage() {
         </div>
       </section>
       <section className="wrap split" style={{ paddingBottom: 96 }}>
-        <div className="photo photo-blob"><Image src={PHOTOS.spaSanhMan.src} alt={PHOTOS.spaSanhMan.alt} fill sizes="(max-width: 960px) 100vw, 600px" /></div>
+        <div className="photo photo-blob"><Image {...un(PHOTOS.spaSanhMan)} src={PHOTOS.spaSanhMan.src} alt={PHOTOS.spaSanhMan.alt} fill sizes="(max-width: 960px) 100vw, 600px" /></div>
         <div className="prose"><p className="hand" style={{ fontSize: 28 }}>Ghé Mộc Spa</p><h2>Một khoảng chậm lại</h2><p>Không gian spa và massage ngay trong khuôn viên khách sạn. Liên hệ lễ tân để biết danh mục dịch vụ và đặt lịch.</p></div>
       </section>
     </>

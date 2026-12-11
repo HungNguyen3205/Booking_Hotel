@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { getSite } from '@/lib/site-api';
-import { ALBUMS, PHOTOS } from '@/lib/glg-photos';
+import { albums, amenityPhotos, sitePhotos, un, type GlgPhoto } from '@/lib/glg-photos';
 import { PageHero } from '@/components/site/common';
 import { GalleryAlbum } from '@/components/site/GalleryAlbum';
 
@@ -14,6 +14,8 @@ export const metadata: Metadata = {
 
 export default async function GalleryPage() {
   const data = await getSite();
+  const PHOTOS = sitePhotos(data?.site.photos);
+  const ALBUMS = albums(PHOTOS);
   // Ảnh do khách sạn quản lý trong trang quản trị — hiển thị sau các album ảnh thực tế
   const gallery = data?.site.gallery ?? [];
   const rooms = (data?.room_types ?? []).filter(t => (t.images ?? []).length > 0);

@@ -14,7 +14,8 @@ export type SettingsData = {
     notifications: { email_enabled: boolean; zalo_enabled: boolean; booking_confirmation: string };
     policies: { booking: string; cancellation: string; privacy: string };
     site: { tagline: string; hero_title: string; hero_subtitle: string; about: string; map_url: string; zalo: string; facebook: string;
-      amenities: { icon: string; title: string; text: string }[]; gallery: { url: string; alt: string }[] };
+      amenities: { icon: string; title: string; text: string }[]; gallery: { url: string; alt: string }[];
+      photos?: Record<string, { url: string; alt: string; note?: string | null }> | unknown[] };
   };
 };
 
