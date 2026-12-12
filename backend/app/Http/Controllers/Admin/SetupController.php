@@ -13,6 +13,7 @@ use App\Models\RoomBlock;
 use App\Models\RoomType;
 use App\Services\Audit;
 use App\Services\Context;
+use App\Services\MediaLibrary;
 use App\Services\NotificationService;
 use App\Services\RoomBlockService;
 use App\Services\SePay;
@@ -377,12 +378,12 @@ class SetupController extends Controller
         return $post;
     }
 
-    /** Tải ảnh lên (phòng, bài viết). Ảnh được phục vụ qua /api/media/{file}. */
+    /** Tải ảnh lên (đường cũ, giữ tương thích). Ảnh cũng được đưa vào thư viện ảnh. */
     public function upload(Request $request)
     {
-        $request->validate(['file' => 'required|file|mimes:jpg,jpeg,png,webp|max:6144']);
-        $path = $request->file('file')->store('media', 'public');
-        Audit::log('content.upload', null, 'Tải ảnh '.basename($path));
-        return ['url' => '/api/media/'.basename($path)];
+        $request->validate(['file' => 'required|file|mimes:jpg,jpeg,png,webp|max:'.MediaLibrary::IMAGE_MAX_KB]);
+        $media = MediaLibrary::store($request->file('file'));
+        Audit::log('content.upload', $media, 'Tải ảnh '.$media->file);
+        return ['url' => $media->url];
     }
 }

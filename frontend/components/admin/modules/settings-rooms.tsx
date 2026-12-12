@@ -3,9 +3,10 @@
 import { PointerEvent as RPointerEvent, useMemo, useRef, useState } from 'react';
 import { Archive, ArchiveRestore, ImagePlus, LayoutGrid, Pencil, Plus, Save, Trash2, Undo2, Wrench, X } from 'lucide-react';
 import { useSession } from '@/components/admin/session';
+import { MediaPickButton } from '@/components/admin/media-library';
 import { AvailabilityBadge } from '@/components/admin/badges';
 import { Empty, ErrorState, Loading, Notice, useAction, useLoad } from '@/components/ui';
-import { api, del, get, post, put } from '@/lib/api';
+import { del, get, post, put } from '@/lib/api';
 import { addDays, dateVN, money, todayISO } from '@/lib/format';
 import { ReasonForm, formValues } from './common';
 
@@ -380,15 +381,6 @@ function RoomTypes({ types, reload, canManage }: { types: RoomType[]; reload: ()
   const { busy, run } = useAction();
   const [edit, setEdit] = useState<RoomType | 'new' | null>(null);
   const [images, setImages] = useState<{ url: string; alt: string }[]>([]);
-  const [uploading, setUploading] = useState(false);
-
-  async function upload(file: File) {
-    setUploading(true);
-    const fd = new FormData(); fd.append('file', file);
-    const res = await run(() => api<{ url: string }>('/admin/setup/upload', 'POST', fd), 'Đã tải ảnh — nhập mô tả (alt) cho ảnh');
-    if (res) setImages(l => [...l, { url: res.url, alt: '' }]);
-    setUploading(false);
-  }
 
   const form = (t: RoomType | null) => (
     <form className="inline-form form-dense" onSubmit={async e => {
@@ -428,9 +420,10 @@ function RoomTypes({ types, reload, canManage }: { types: RoomType[]; reload: ()
       </details>
       <div className="stack-sm">
         <div className="row"><strong className="small">Ảnh phòng ({images.length})</strong>
-          <label className="btn btn-sm"><ImagePlus size={14} /> {uploading ? 'Đang tải…' : 'Tải ảnh'}
-            <input type="file" accept="image/jpeg,image/png,image/webp" hidden disabled={uploading} onChange={e => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = ''; }} /></label>
-          <span className="tiny muted">JPG/PNG/WebP ≤ 6MB · mỗi ảnh cần mô tả · ảnh đầu là ảnh đại diện</span></div>
+          <MediaPickButton multiple title="Chọn ảnh phòng (được chọn nhiều)"
+            onPick={items => setImages(l => [...l, ...items.filter(m => !l.some(x => x.url === m.url)).map(m => ({ url: m.url, alt: m.alt ?? '' }))])}>
+            <ImagePlus size={14} /> Chọn từ thư viện</MediaPickButton>
+          <span className="tiny muted">Chọn hoặc tải ảnh mới trong thư viện · mỗi ảnh cần mô tả · ảnh đầu là ảnh đại diện</span></div>
         {images.length > 0 && <div className="rt-images">{images.map((im, i) => (
           <div key={i} className="rt-image">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -445,7 +438,7 @@ function RoomTypes({ types, reload, canManage }: { types: RoomType[]; reload: ()
         <label className="check"><input type="checkbox" name="public" defaultChecked={t?.public ?? true} /> Hiện trên website</label>
         {t && <input className="input grow" style={{ width: 'auto', minWidth: 220 }} name="reason" aria-label="Lý do đổi giá" placeholder="Lý do (nếu đổi giá/đêm) — VD: giá mùa thấp điểm" />}
         <span className="row" style={{ marginLeft: 'auto', gap: 6 }}><button type="button" className="btn btn-ghost btn-sm" onClick={() => setEdit(null)}>Hủy</button>
-          <button className="btn btn-primary btn-sm" disabled={busy || uploading || images.some(i => !i.alt.trim())}>Lưu</button></span>
+          <button className="btn btn-primary btn-sm" disabled={busy || images.some(i => !i.alt.trim())}>Lưu</button></span>
       </div>
     </form>
   );

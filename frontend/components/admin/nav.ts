@@ -1,4 +1,4 @@
-import { BarChart3, BedDouble, CalendarRange, ConciergeBell, LayoutDashboard, Settings, Sparkles, UserCog, Users, Wallet } from 'lucide-react';
+import { BarChart3, BedDouble, CalendarRange, ConciergeBell, Images, LayoutDashboard, Settings, Sparkles, UserCog, Users, Wallet } from 'lucide-react';
 
 export type NavItem = { href: string; label: string; icon: typeof LayoutDashboard; perms: string[] };
 // Menu gom theo luồng công việc; mỗi mục hiện khi người dùng có ít nhất một quyền liên quan.
@@ -17,6 +17,7 @@ export const NAV: { title: string; items: NavItem[] }[] = [
     { href: '/admin/tai-chinh', label: 'Tài chính & ca', icon: Wallet, perms: ['payments.view'] },
     { href: '/admin/bao-cao', label: 'Báo cáo', icon: BarChart3, perms: ['reports.view'] },
     { href: '/admin/nhan-su', label: 'Nhân sự & quyền', icon: UserCog, perms: ['staff.view'] },
+    { href: '/admin/thu-vien', label: 'Thư viện ảnh & video', icon: Images, perms: ['rooms.manage', 'services.manage', 'settings.manage'] },
     { href: '/admin/cau-hinh', label: 'Cấu hình', icon: Settings, perms: ['rooms.view', 'settings.manage'] },
   ] },
 ];

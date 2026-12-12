@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import { ImagePlus, Images, RotateCcw } from 'lucide-react';
 import { useAction } from '@/components/ui';
-import { api, put } from '@/lib/api';
+import { put } from '@/lib/api';
+import { MediaPickButton } from '@/components/admin/media-library';
 import { PHOTOS, PHOTO_USAGE, type PhotoKey, type PhotoOverrides } from '@/lib/glg-photos';
 
 const KEYS = Object.keys(PHOTOS) as PhotoKey[];
@@ -15,7 +16,6 @@ const KEYS = Object.keys(PHOTOS) as PhotoKey[];
 export function SitePhotos({ saved, onSaved }: { saved: PhotoOverrides | unknown[] | undefined; onSaved: () => void }) {
   const initial: PhotoOverrides = saved && !Array.isArray(saved) ? saved : {};
   const [draft, setDraft] = useState<PhotoOverrides | null>(null);
-  const [uploading, setUploading] = useState<string | null>(null);
   const [onlyChanged, setOnlyChanged] = useState(false);
   const { busy, run } = useAction();
   const cur = draft ?? initial;
@@ -26,14 +26,6 @@ export function SitePhotos({ saved, onSaved }: { saved: PhotoOverrides | unknown
     setDraft({ ...cur, [k]: { url: cur[k]?.url ?? '', alt: cur[k]?.alt ?? PHOTOS[k].alt, note: cur[k]?.note ?? PHOTOS[k].note, ...patch } });
   const reset = (k: PhotoKey) => { const next = { ...cur }; delete next[k]; setDraft(next); };
 
-  async function upload(k: PhotoKey, file: File) {
-    const fd = new FormData(); fd.append('file', file);
-    setUploading(k);
-    const r = await run(() => api<{ url: string }>('/admin/setup/media', 'POST', fd), 'Đã tải ảnh — kiểm tra mô tả ảnh rồi bấm Lưu');
-    setUploading(null);
-    // Ảnh mới thì mô tả cũ không còn đúng: để trống cho người dùng nhập lại
-    if (r) set(k, { url: r.url, alt: '' });
-  }
 
   async function save() {
     const photos = Object.fromEntries(KEYS.filter(k => cur[k]?.url).map(k => [k, { url: cur[k].url, alt: cur[k].alt.trim(), note: (cur[k].note ?? '').trim() }]));
@@ -52,7 +44,7 @@ export function SitePhotos({ saved, onSaved }: { saved: PhotoOverrides | unknown
         </div>
       </div>
       <div className="card-pad stack">
-        <p className="small muted">Bấm “Thay ảnh” (JPG/PNG/WebP ≤ 6MB), nhập mô tả rồi “Lưu ảnh”. Chữ in cạnh ảnh trên trang chủ không đổi theo ảnh — nên thay bằng ảnh cùng nội dung. Ảnh loại phòng sửa ở tab Phòng & sơ đồ.</p>
+        <p className="small muted">Bấm “Thay ảnh” để chọn trong thư viện (hoặc tải ảnh mới lên ngay trong đó), nhập mô tả rồi “Lưu ảnh”. Chữ in cạnh ảnh trên trang chủ không đổi theo ảnh — nên thay bằng ảnh cùng nội dung. Ảnh loại phòng sửa ở tab Phòng & sơ đồ.</p>
         {missingAlt && <p className="small" style={{ color: 'var(--danger, #b42318)' }}>Có ảnh mới chưa nhập mô tả — nhập mô tả ảnh trước khi lưu.</p>}
         {shown.length === 0 && <p className="small muted">Chưa thay ảnh nào.</p>}
         <div className="site-photo-grid">
@@ -77,8 +69,9 @@ export function SitePhotos({ saved, onSaved }: { saved: PhotoOverrides | unknown
                       aria-label={`Chú thích ảnh ${base.note}`} onChange={e => set(k, { note: e.target.value })} />
                   </>}
                   <div className="row" style={{ gap: 6 }}>
-                    <label className="btn btn-sm"><ImagePlus size={14} /> {uploading === k ? 'Đang tải…' : 'Thay ảnh'}
-                      <input type="file" hidden accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={e => { const f = e.target.files?.[0]; if (f) upload(k, f); e.target.value = ''; }} /></label>
+                    {/* Ảnh mới thì mô tả cũ không còn đúng: lấy mô tả lưu trong thư viện (nếu có) để người dùng kiểm tra */}
+                    <MediaPickButton title={`Thay ảnh: ${base.note}`} disabled={busy} onPick={([m]) => m && set(k, { url: m.url, alt: m.alt ?? '' })}>
+                      <ImagePlus size={14} /> Thay ảnh</MediaPickButton>
                     {o && <button type="button" className="btn btn-sm btn-ghost" title="Dùng lại ảnh gốc" aria-label={`Dùng lại ảnh gốc cho ${base.note}`} onClick={() => reset(k)}><RotateCcw size={14} /> Ảnh gốc</button>}
                   </div>
                 </div>

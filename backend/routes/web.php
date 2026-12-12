@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\FinanceController as Finance;
 use App\Http\Controllers\Admin\FolioController as Folios;
 use App\Http\Controllers\Admin\HousekeepingController as Housekeeping;
 use App\Http\Controllers\Admin\InventoryController as Inventory;
+use App\Http\Controllers\Admin\MediaController as Media;
 use App\Http\Controllers\Admin\ReportController as Reports;
 use App\Http\Controllers\Admin\RoomMapController as RoomMap;
 use App\Http\Controllers\Admin\ServiceController as Services;
@@ -189,6 +190,12 @@ Route::prefix('api')->group(function () {
         });
         Route::get('/reports/export/{type}', [Reports::class, 'export'])->middleware('perm:reports.export')->where('type', '[a-z-]+');
         Route::get('/audit', [Reports::class, 'audit'])->middleware('perm:audit.view');
+
+        // Thư viện ảnh & video (quyền kiểm tra trong controller: rooms/services/settings.manage)
+        Route::get('/media', [Media::class, 'index']);
+        Route::post('/media', [Media::class, 'store']);
+        Route::put('/media/{id}', [Media::class, 'update']);
+        Route::delete('/media/{id}', [Media::class, 'destroy']);
 
         // Cấu hình phòng & sơ đồ
         Route::get('/setup/rooms', [Setup::class, 'rooms'])->middleware('perm:rooms.view');

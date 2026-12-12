@@ -139,7 +139,7 @@ class WebhookController extends Controller
 
     public function media(string $file)
     {
-        abort_unless(preg_match('/^[A-Za-z0-9]{20,80}\.(jpe?g|png|webp)$/', $file), 404);
+        abort_unless(preg_match('/^[A-Za-z0-9]{20,80}\.(jpe?g|png|webp|mp4|webm)$/', $file), 404);
         abort_unless(Storage::disk('public')->exists("media/$file"), 404);
         return response()->file(Storage::disk('public')->path("media/$file"), ['Cache-Control' => 'public, max-age=31536000, immutable']);
     }

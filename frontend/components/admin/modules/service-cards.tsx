@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Ban, BedDouble, CheckCircle2, ImageUp, Minus, PackageX, Pencil, Plus, Search, ShoppingBag, X } from 'lucide-react';
 import { useSession } from '@/components/admin/session';
+import { MediaPickButton, useCanUseMedia } from '@/components/admin/media-library';
 import { Empty, Notice, useAction, useToast } from '@/components/ui';
 import { ApiError, get, post, put } from '@/lib/api';
 import { errorText, money } from '@/lib/format';
@@ -220,25 +221,10 @@ function EditForm({ service, categories, categoryImages, invItems, onDone, onCan
 }) {
   const { can } = useSession();
   const { busy, run } = useAction();
-  const toast = useToast();
   const [category, setCategory] = useState(service?.category ?? 'other');
   const [image, setImage] = useState<string | null>(service?.image ?? null);
-  const [uploading, setUploading] = useState(false);
+  const canMedia = useCanUseMedia();
   const preview = image ?? categoryImages[category] ?? categoryImages.other;
-
-  async function upload(file: File) {
-    setUploading(true);
-    try {
-      const fd = new FormData();
-      fd.append('file', file);
-      const r = await post<{ url: string }>('/admin/setup/upload', fd);
-      setImage(r.url);
-    } catch (err) {
-      toast('error', errorText(err));
-    } finally {
-      setUploading(false);
-    }
-  }
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -259,10 +245,7 @@ function EditForm({ service, categories, categoryImages, invItems, onDone, onCan
       <div className="svc-edit-media">
         <img src={preview} alt="Ảnh xem trước" width={800} height={600} />
         <div className="stack-sm">
-          {can('rooms.manage') && (
-            <label className="btn btn-sm"><ImageUp size={15} /> {uploading ? 'Đang tải…' : 'Tải ảnh lên'}
-              <input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={e => { const file = e.target.files?.[0]; if (file) upload(file); }} /></label>
-          )}
+          {canMedia && <MediaPickButton title="Chọn ảnh dịch vụ" onPick={([m]) => m && setImage(m.url)}><ImageUp size={15} /> Chọn từ thư viện</MediaPickButton>}
           {image && <button type="button" className="btn btn-sm btn-ghost" onClick={() => setImage(null)}>Dùng ảnh mặc định của nhóm</button>}
           {!image && <span className="tiny muted">Đang dùng ảnh mặc định của nhóm.</span>}
         </div>
@@ -278,7 +261,7 @@ function EditForm({ service, categories, categoryImages, invItems, onDone, onCan
       </div>
       <label className="field"><span>Mô tả ngắn</span><textarea className="textarea" name="description" defaultValue={service?.description ?? ''} maxLength={300} rows={2} /></label>
       <label className="check"><input type="checkbox" name="active" defaultChecked={service?.active ?? true} /> Đang cung cấp</label>
-      <button className="btn btn-primary btn-block" disabled={busy || uploading}>Lưu</button>
+      <button className="btn btn-primary btn-block" disabled={busy}>Lưu</button>
     </form>
   );
 }

@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import { ExternalLink, FileText, ImagePlus, Pencil, Plus, Trash2 } from 'lucide-react';
 import { Empty, ErrorState, Loading, useAction, useLoad } from '@/components/ui';
-import { api, get, post, put } from '@/lib/api';
+import { get, post, put } from '@/lib/api';
+import { MediaPickButton } from '@/components/admin/media-library';
 import { dateVN } from '@/lib/format';
 import { formValues } from './common';
 import { SaveCard, useSettings } from './settings-hotel';
@@ -22,18 +23,13 @@ export function WebsiteSetup() {
   const [gallery, setGallery] = useState<{ url: string; alt: string }[] | null>(null);
   const [edit, setEdit] = useState<Post | 'new' | null>(null);
   const [cover, setCover] = useState('');
+  const [coverAlt, setCoverAlt] = useState('');
 
   if (s.loading) return <Loading />;
   if (s.error || !s.data) return <ErrorState error={s.error} onRetry={s.reload} />;
   const site = s.data.settings.site;
   const am = amenities ?? site.amenities;
   const gal = gallery ?? site.gallery;
-
-  async function uploadTo(cb: (url: string) => void, file: File) {
-    const fd = new FormData(); fd.append('file', file);
-    const r = await run(() => api<{ url: string }>('/admin/setup/media', 'POST', fd), 'Đã tải ảnh — nhập mô tả (alt)');
-    if (r) cb(r.url);
-  }
 
   return (
     <div className="mod-section">
@@ -90,15 +86,16 @@ export function WebsiteSetup() {
               <input className="input grow" value={g.alt} required placeholder="Mô tả ảnh (alt)" onChange={e => setGallery(gal.map((x, j) => j === i ? { ...x, alt: e.target.value } : x))} />
               <button type="button" className="btn btn-sm btn-ghost" onClick={() => setGallery(gal.filter((_, j) => j !== i))}><Trash2 size={14} /></button>
             </div>))}
-          <label className="btn btn-sm" style={{ width: 'fit-content' }}><ImagePlus size={14} /> Tải ảnh lên
-            <input type="file" hidden accept="image/jpeg,image/png,image/webp" onChange={e => { const f = e.target.files?.[0]; if (f) uploadTo(url => setGallery([...gal, { url, alt: '' }]), f); e.target.value = ''; }} /></label>
+          <MediaPickButton multiple className="btn btn-sm fit" title="Thêm ảnh vào mục “Ảnh khác”"
+            onPick={items => setGallery([...gal, ...items.filter(m => !gal.some(g => g.url === m.url)).map(m => ({ url: m.url, alt: m.alt ?? '' }))])}>
+            <ImagePlus size={14} /> Thêm ảnh từ thư viện</MediaPickButton>
         </section>
       </SaveCard>
 
       <SitePhotos saved={site.photos} onSaved={() => s.reload(true)} />
 
       <div className="card">
-        <div className="card-head"><h2><FileText size={15} /> Bài viết & ưu đãi</h2><button className="btn btn-sm" onClick={() => { setEdit('new'); setCover(''); }}><Plus size={14} /> Viết bài</button></div>
+        <div className="card-head"><h2><FileText size={15} /> Bài viết & ưu đãi</h2><button className="btn btn-sm" onClick={() => { setEdit('new'); setCover(''); setCoverAlt(''); }}><Plus size={14} /> Viết bài</button></div>
         {edit && (
           <div className="card-pad"><form className="inline-form" onSubmit={async e => {
             e.preventDefault();
@@ -118,10 +115,10 @@ export function WebsiteSetup() {
             <label className="field"><span>Nội dung (đoạn cách nhau bằng dòng trống)</span><textarea className="textarea" rows={10} name="body" required defaultValue={edit === 'new' ? '' : edit.body} /></label>
             <div className="form-grid">
               <label className="field"><span>Ảnh bìa (URL)</span><input className="input" name="cover" value={cover} onChange={e => setCover(e.target.value)} /></label>
-              <label className="field"><span>Mô tả ảnh bìa (alt)</span><input className="input" name="cover_alt" required={!!cover} defaultValue={edit === 'new' ? '' : edit.cover_alt ?? ''} /></label>
+              <label className="field"><span>Mô tả ảnh bìa (alt)</span><input className="input" name="cover_alt" required={!!cover} value={coverAlt} onChange={e => setCoverAlt(e.target.value)} /></label>
             </div>
-            <label className="btn btn-sm" style={{ width: 'fit-content' }}><ImagePlus size={14} /> Tải ảnh bìa
-              <input type="file" hidden accept="image/jpeg,image/png,image/webp" onChange={e => { const f = e.target.files?.[0]; if (f) uploadTo(setCover, f); e.target.value = ''; }} /></label>
+            <MediaPickButton className="btn btn-sm fit" title="Chọn ảnh bìa" onPick={([m]) => { if (!m) return; setCover(m.url); if (m.alt && !coverAlt.trim()) setCoverAlt(m.alt); }}>
+              <ImagePlus size={14} /> Chọn ảnh bìa từ thư viện</MediaPickButton>
             <div className="row"><button className="btn btn-primary btn-sm" disabled={busy}>Lưu bài</button><button type="button" className="btn btn-ghost btn-sm" onClick={() => setEdit(null)}>Hủy</button></div>
           </form></div>
         )}
@@ -133,7 +130,7 @@ export function WebsiteSetup() {
               <td>{p.type === 'offer' ? 'Ưu đãi' : 'Bài viết'}</td>
               <td>{p.status === 'published' ? <span className="badge b-sage">Đã xuất bản</span> : <span className="badge b-neutral">Bản nháp</span>}</td>
               <td>{dateVN(p.published_at)}</td>
-              <td className="right"><button className="btn btn-sm btn-ghost" onClick={() => { setEdit(p); setCover(p.cover ?? ''); }}><Pencil size={14} /> Sửa</button></td></tr>)}</tbody>
+              <td className="right"><button className="btn btn-sm btn-ghost" onClick={() => { setEdit(p); setCover(p.cover ?? ''); setCoverAlt(p.cover_alt ?? ''); }}><Pencil size={14} /> Sửa</button></td></tr>)}</tbody>
           </table></div>
         )}
       </div>
