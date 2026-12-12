@@ -194,6 +194,7 @@ Route::prefix('api')->group(function () {
         // Thư viện ảnh & video (quyền kiểm tra trong controller: rooms/services/settings.manage)
         Route::get('/media', [Media::class, 'index']);
         Route::post('/media', [Media::class, 'store']);
+        Route::post('/media/bulk-tags', [Media::class, 'bulkTags']);
         Route::put('/media/{id}', [Media::class, 'update']);
         Route::delete('/media/{id}', [Media::class, 'destroy']);
 

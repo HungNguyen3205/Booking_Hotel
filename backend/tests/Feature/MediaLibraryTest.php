@@ -47,6 +47,23 @@ class MediaLibraryTest extends TestCase
         $this->assertSame(0, Media::where('kind', 'video')->count());
     }
 
+    public function test_bulk_add_and_remove_tags(): void
+    {
+        $a = $this->upload(UploadedFile::fake()->image('a.jpg'), ['cũ', 'giữ'])->assertCreated()->json('id');
+        $b = $this->upload(UploadedFile::fake()->image('b.jpg'))->assertCreated()->json('id');
+        $c = $this->upload(UploadedFile::fake()->image('c.jpg'), ['cũ'])->assertCreated()->json('id');
+
+        $r = $this->actingAs($this->owner)->postJson('/api/admin/media/bulk-tags', ['ids' => [$a, $b], 'add' => ['Phòng Đôi', 'sảnh'], 'remove' => ['cũ']])->assertOk();
+        $byId = collect($r->json())->keyBy('id');
+        $this->assertSame(['giữ', 'phòng đôi', 'sảnh'], $byId[$a]['tags']);
+        $this->assertSame(['phòng đôi', 'sảnh'], $byId[$b]['tags']);
+        // File không được chọn giữ nguyên
+        $this->assertSame(['cũ'], Media::find($c)->tagRows()->pluck('tag')->all());
+
+        $this->actingAs($this->owner)->postJson('/api/admin/media/bulk-tags', ['ids' => [$a]])->assertStatus(422);
+        $this->actingAs($this->staff('receptionist'))->postJson('/api/admin/media/bulk-tags', ['ids' => [$a], 'add' => ['x']])->assertStatus(403);
+    }
+
     public function test_file_in_use_cannot_be_deleted(): void
     {
         $img = $this->upload(UploadedFile::fake()->image('a.png'))->assertCreated();

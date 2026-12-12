@@ -2,10 +2,10 @@
 
 import { createPortal } from 'react-dom';
 import { DragEvent, KeyboardEvent, ReactNode, useCallback, useEffect, useRef, useState } from 'react';
-import { Check, Copy, Film, Image as ImageIcon, Images, Loader2, Pencil, Play, Search, Tag, Trash2, Upload, X } from 'lucide-react';
+import { Check, CheckSquare, Copy, Film, Image as ImageIcon, Images, Loader2, Pencil, Play, Plus, Search, Square, Tag, Trash2, Upload, X } from 'lucide-react';
 import { Empty, ErrorState, Loading, useAction, useToast } from '@/components/ui';
 import { useSession } from '@/components/admin/session';
-import { api, del, get, put, qs } from '@/lib/api';
+import { ApiError, api, del, get, post, put, qs } from '@/lib/api';
 import { dateVN, errorText } from '@/lib/format';
 import '@/app/admin/modules.css';
 
@@ -57,6 +57,7 @@ export function MediaLibrary({ mode = 'manage', accept = 'all', multiple = false
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const seq = useRef(0);
+  const lastClicked = useRef<number | null>(null);   // để Shift + bấm chọn cả dải
 
   // Gõ tìm kiếm: chờ người dùng ngừng gõ một chút mới gọi máy chủ
   useEffect(() => { const t = setTimeout(() => setQuery(q.trim()), 300); return () => clearTimeout(t); }, [q]);
@@ -87,6 +88,18 @@ export function MediaLibrary({ mode = 'manage', accept = 'all', multiple = false
     if (!multiple) { setPicked(isPicked(m) ? [] : [m]); return; }
     setPicked(l => isPicked(m) ? l.filter(p => p.id !== m.id) : [...l, m]);
   }
+  // Trang quản lý: chọn nhiều file để gắn/bỏ thẻ hoặc xóa hàng loạt. Shift + bấm chọn liền một dải.
+  function toggleSel(m: MediaItem, index: number, shift: boolean) {
+    if (shift && lastClicked.current !== null) {
+      const [a, b] = [Math.min(lastClicked.current, index), Math.max(lastClicked.current, index)];
+      const range = items.slice(a, b + 1);
+      setPicked(l => [...l, ...range.filter(x => !l.some(y => y.id === x.id))]);
+    } else {
+      setPicked(l => l.some(p => p.id === m.id) ? l.filter(p => p.id !== m.id) : [...l, m]);
+    }
+    lastClicked.current = index;
+  }
+  const selecting = mode === 'manage' && picked.length > 0;
   const toggleTag = (t: string) => setTags(l => l.includes(t) ? l.filter(x => x !== t) : [...l, t]);
 
   async function uploadFiles(list: FileList | File[]) {
@@ -113,11 +126,15 @@ export function MediaLibrary({ mode = 'manage', accept = 'all', multiple = false
     }
     setProgress(null);
     if (added.length) {
-      toast('ok', `Đã tải lên ${added.length} file vào thư viện.`);
+      toast('ok', mode === 'manage' ? `Đã tải lên ${added.length} file — đã chọn sẵn, gắn thẻ ở thanh phía dưới.` : `Đã tải lên ${added.length} file vào thư viện.`);
       await load(1);
       if (mode === 'pick') {
         const ok = added.filter(selectable);
         if (ok.length) setPicked(l => multiple ? [...l, ...ok] : [ok[0]]);
+      } else {
+        // Chọn sẵn các file vừa tải để gắn thẻ ngay ở thanh phía dưới
+        setPicked(added);
+        lastClicked.current = null;
       }
     }
     if (failed.length) toast('error', `Không tải được: ${failed.join(' · ')}`);
@@ -129,6 +146,12 @@ export function MediaLibrary({ mode = 'manage', accept = 'all', multiple = false
     if (e.dataTransfer.files?.length) uploadFiles(e.dataTransfer.files);
   }
 
+  const mergeItems = (updated: MediaItem[]) => {
+    const byId = new Map(updated.map(m => [m.id, m]));
+    setItems(l => l.map(x => byId.get(x.id) ?? x));
+    setPicked(l => l.map(x => byId.get(x.id) ?? x));
+    setDetail(d => d ? byId.get(d.id) ?? d : d);
+  };
   const replaceItem = (m: MediaItem) => { setItems(l => l.map(x => x.id === m.id ? m : x)); setPicked(l => l.map(x => x.id === m.id ? m : x)); setDetail(m); };
   const removeItem = (id: number) => { setItems(l => l.filter(x => x.id !== id)); setPicked(l => l.filter(x => x.id !== id)); setDetail(null); load(1); };
 
@@ -156,7 +179,7 @@ export function MediaLibrary({ mode = 'manage', accept = 'all', multiple = false
 
       <div className="ml-tags" aria-label="Lọc theo thẻ">
         <Tag size={14} className="muted" aria-hidden />
-        {allTags.length === 0 && <span className="tiny muted">Chưa có thẻ nào — mở một ảnh (biểu tượng bút chì) để gắn thẻ.</span>}
+        {allTags.length === 0 && <span className="tiny muted">Chưa có thẻ nào — tích ô vuông ở góc ảnh để chọn nhiều ảnh rồi gắn thẻ một lần.</span>}
         {allTags.map(t => (
           <button key={t.tag} type="button" className={`ml-chip ${tags.includes(t.tag) ? 'on' : ''}`} aria-pressed={tags.includes(t.tag)} onClick={() => toggleTag(t.tag)}>
             {t.tag} <span className="ml-count">{t.n}</span>
@@ -175,17 +198,22 @@ export function MediaLibrary({ mode = 'manage', accept = 'all', multiple = false
           ) : (
             <>
               <div className="ml-grid">
-                {items.map(m => {
+                {items.map((m, index) => {
                   const on = isPicked(m);
                   const off = mode === 'pick' && !selectable(m);
                   return (
                     <div key={m.id} className={`ml-card ${on ? 'picked' : ''} ${off ? 'disabled' : ''} ${detail?.id === m.id ? 'active' : ''}`}>
-                      <button type="button" className="ml-thumb" title={displayName(m)} aria-pressed={mode === 'pick' ? on : undefined}
-                        onClick={() => mode === 'pick' ? toggle(m) : setDetail(m)}>
+                      <button type="button" className="ml-thumb" title={displayName(m)} aria-pressed={mode === 'pick' || selecting ? on : undefined}
+                        onClick={e => mode === 'pick' ? toggle(m) : selecting ? toggleSel(m, index, e.shiftKey) : setDetail(m)}>
                         <Thumb m={m} />
                         {m.kind === 'video' && <span className="ml-play" aria-label="Video"><Play size={14} /></span>}
-                        {on && <span className="ml-check"><Check size={14} /></span>}
+                        {on && mode === 'pick' && <span className="ml-check"><Check size={14} /></span>}
                       </button>
+                      {mode === 'manage' && (
+                        <button type="button" className={`ml-select ${on ? 'on' : ''}`} aria-pressed={on} title="Chọn nhiều (Shift + bấm để chọn cả dải)"
+                          aria-label={`Chọn ${displayName(m)}`} onClick={e => toggleSel(m, index, e.shiftKey)}>
+                          {on ? <CheckSquare size={16} /> : <Square size={16} />}</button>
+                      )}
                       <div className="ml-meta">
                         <span className="ml-name" title={displayName(m)}>{displayName(m)}</span>
                         <button type="button" className="btn btn-sm btn-ghost ml-edit" title="Sửa thẻ, mô tả, xóa" aria-label={`Sửa ${displayName(m)}`} onClick={() => setDetail(m)}><Pencil size={13} /></button>
@@ -206,6 +234,13 @@ export function MediaLibrary({ mode = 'manage', accept = 'all', multiple = false
         {detail && <MediaDetail key={detail.id} item={detail} allTags={allTags.map(t => t.tag)} onSaved={m => { replaceItem(m); load(1); }}
           onDeleted={removeItem} onClose={() => setDetail(null)} />}
       </div>
+
+      {selecting && (
+        <BulkBar selected={picked} allTags={allTags.map(t => t.tag)} visibleCount={items.length}
+          onSelectAll={() => setPicked(items)} onClear={() => { setPicked([]); lastClicked.current = null; }}
+          onUpdated={updated => { mergeItems(updated); load(1); }}
+          onDeleted={ids => { setItems(l => l.filter(x => !ids.includes(x.id))); setPicked(l => l.filter(x => !ids.includes(x.id))); setDetail(d => d && ids.includes(d.id) ? null : d); load(1); }} />
+      )}
 
       {mode === 'pick' && (
         <div className="ml-footer">
@@ -288,28 +323,114 @@ function MediaDetail({ item, allTags, onSaved, onDeleted, onClose }: {
   );
 }
 
-/** Ô nhập thẻ: Enter hoặc dấu phẩy để thêm, Backspace ở ô trống để xóa thẻ cuối. */
-export function TagEditor({ value, onChange, suggestions = [] }: { value: string[]; onChange: (v: string[]) => void; suggestions?: string[] }) {
+/** Thanh thao tác hàng loạt cho các file đang chọn: gắn thẻ, bỏ thẻ, xóa. */
+function BulkBar({ selected, allTags, visibleCount, onSelectAll, onClear, onUpdated, onDeleted }: {
+  selected: MediaItem[]; allTags: string[]; visibleCount: number; onSelectAll: () => void; onClear: () => void;
+  onUpdated: (items: MediaItem[]) => void; onDeleted: (ids: number[]) => void;
+}) {
+  const { busy, run } = useAction();
+  const toast = useToast();
+  const [add, setAdd] = useState<string[]>([]);
+  const [confirmDel, setConfirmDel] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const ids = selected.map(m => m.id);
+  // Thẻ đang có trên các file đã chọn (kèm số file có thẻ đó) để bỏ nhanh
+  const present = Object.entries(selected.reduce<Record<string, number>>((acc, m) => { m.tags.forEach(t => { acc[t] = (acc[t] ?? 0) + 1; }); return acc; }, {}))
+    .sort((a, b) => b[1] - a[1]);
+
+  async function apply(body: { add?: string[]; remove?: string[] }, msg: string) {
+    const r = await run(() => post<MediaItem[]>('/admin/media/bulk-tags', { ids, ...body }), msg);
+    if (r) { onUpdated(r); setAdd([]); }
+  }
+  async function removeAll() {
+    setDeleting(true);
+    const done: number[] = [];
+    const blocked: string[] = [];
+    for (const m of selected) {
+      try { await del(`/admin/media/${m.id}`); done.push(m.id); }
+      catch (e) { blocked.push(`${displayName(m)}${e instanceof ApiError && e.status === 409 ? ' (đang dùng)' : `: ${errorText(e)}`}`); }
+    }
+    setDeleting(false);
+    setConfirmDel(false);
+    if (done.length) { toast('ok', `Đã xóa ${done.length} file.`); onDeleted(done); }
+    if (blocked.length) toast('error', `Không xóa được ${blocked.length} file: ${blocked.join(' · ')}`);
+  }
+
+  return (
+    <div className="ml-bulk" role="region" aria-label="Thao tác với các file đã chọn">
+      <div className="ml-bulk-head">
+        <strong className="small">Đã chọn {selected.length} file</strong>
+        {selected.length < visibleCount && <button type="button" className="btn btn-sm btn-ghost" onClick={onSelectAll}>Chọn tất cả đang hiện ({visibleCount})</button>}
+        <button type="button" className="btn btn-sm btn-ghost" onClick={onClear}><X size={13} /> Bỏ chọn</button>
+        <span className="tiny muted ml-bulk-tip">Mẹo: Shift + bấm ô vuông để chọn cả dải</span>
+      </div>
+      <div className="ml-bulk-row">
+        <span className="small ml-bulk-label">Gắn thẻ</span>
+        <div className="grow"><TagEditor value={add} onChange={setAdd} suggestions={allTags} placeholder="Gõ hoặc bấm thẻ gợi ý bên dưới…" /></div>
+        <button type="button" className="btn btn-primary btn-sm" disabled={busy || !add.length}
+          onClick={() => apply({ add }, `Đã gắn ${add.length} thẻ cho ${selected.length} file.`)}><Tag size={13} /> Gắn cho {selected.length} file</button>
+      </div>
+      {present.length > 0 && (
+        <div className="ml-bulk-row">
+          <span className="small ml-bulk-label">Bỏ thẻ</span>
+          <div className="ml-tags">{present.map(([t, n]) => (
+            <button key={t} type="button" className="ml-chip" disabled={busy} title={`Bỏ thẻ “${t}” khỏi ${n} file đang chọn`}
+              onClick={() => apply({ remove: [t] }, `Đã bỏ thẻ “${t}” khỏi ${n} file.`)}>{t} <span className="ml-count">{n}</span> <X size={11} /></button>
+          ))}</div>
+        </div>
+      )}
+      <div className="ml-bulk-row">
+        {!confirmDel ? (
+          <button type="button" className="btn btn-sm btn-ghost ml-del" onClick={() => setConfirmDel(true)}><Trash2 size={13} /> Xóa {selected.length} file</button>
+        ) : (
+          <>
+            <span className="small">Xóa hẳn {selected.length} file? Không khôi phục được; file đang dùng sẽ được giữ lại.</span>
+            <button type="button" className="btn btn-sm btn-danger" disabled={deleting} onClick={removeAll}>{deleting ? 'Đang xóa…' : 'Xóa'}</button>
+            <button type="button" className="btn btn-sm btn-ghost" onClick={() => setConfirmDel(false)}>Không xóa</button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Ô nhập thẻ: Enter hoặc dấu phẩy để thêm, Backspace ở ô trống để xóa thẻ cuối.
+ * Dưới ô luôn hiện các thẻ đã dùng nhiều nhất (lọc theo chữ đang gõ) — bấm một lần là gắn.
+ */
+export function TagEditor({ value, onChange, suggestions = [], placeholder }: { value: string[]; onChange: (v: string[]) => void; suggestions?: string[]; placeholder?: string }) {
   const [text, setText] = useState('');
-  const listId = useRef(`ml-tags-${Math.random().toString(36).slice(2)}`).current;
   const add = (raw: string) => {
     const t = raw.trim().replace(/\s+/g, ' ').toLowerCase().slice(0, 40);
     if (t && !value.includes(t) && value.length < 20) onChange([...value, t]);
     setText('');
   };
+  const needle = text.trim().toLowerCase();
+  const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+  const shown = suggestions.filter(s => !value.includes(s) && (!needle || fold(s).includes(fold(needle)))).slice(0, needle ? 10 : 14);
   function onKey(e: KeyboardEvent<HTMLInputElement>) {
     if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); add(text); }
+    else if (e.key === 'Tab' && needle && shown[0]) { e.preventDefault(); add(shown[0]); }   // Tab: nhận gợi ý đầu tiên
     else if (e.key === 'Backspace' && !text && value.length) onChange(value.slice(0, -1));
   }
   return (
-    <div className="ml-tag-editor">
-      {value.map(t => (
-        <span key={t} className="ml-chip on">{t}
-          <button type="button" aria-label={`Bỏ thẻ ${t}`} onClick={() => onChange(value.filter(x => x !== t))}><X size={11} /></button></span>
-      ))}
-      <input className="ml-tag-input" value={text} list={listId} placeholder={value.length ? 'Thêm thẻ…' : 'VD: phòng đôi, sảnh, spa'} aria-label="Thêm thẻ"
-        onChange={e => { const v = e.target.value; if (v.endsWith(',')) add(v.slice(0, -1)); else setText(v); }} onKeyDown={onKey} onBlur={() => text && add(text)} />
-      <datalist id={listId}>{suggestions.filter(s => !value.includes(s)).map(s => <option key={s} value={s} />)}</datalist>
+    <div className="stack-sm">
+      <div className="ml-tag-editor">
+        {value.map(t => (
+          <span key={t} className="ml-chip on">{t}
+            <button type="button" aria-label={`Bỏ thẻ ${t}`} onClick={() => onChange(value.filter(x => x !== t))}><X size={11} /></button></span>
+        ))}
+        <input className="ml-tag-input" value={text} placeholder={placeholder ?? (value.length ? 'Thêm thẻ…' : 'VD: phòng đôi, sảnh, spa')} aria-label="Thêm thẻ"
+          onChange={e => { const v = e.target.value; if (v.endsWith(',')) add(v.slice(0, -1)); else setText(v); }} onKeyDown={onKey} />
+      </div>
+      {(shown.length > 0 || needle) && (
+        <div className="ml-suggest" aria-label="Thẻ gợi ý">
+          {shown.map(s => <button key={s} type="button" className="ml-chip ml-chip-add" onClick={() => add(s)}><Plus size={11} /> {s}</button>)}
+          {needle && !suggestions.includes(needle) && !value.includes(needle) && (
+            <button type="button" className="ml-chip ml-chip-new" onClick={() => add(text)}><Plus size={11} /> Thẻ mới “{text.trim()}”</button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

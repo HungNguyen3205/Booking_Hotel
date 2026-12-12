@@ -89,6 +89,35 @@ class MediaController extends Controller
         return $this->present($media->fresh('tagRows'));
     }
 
+    /** Gắn/bỏ thẻ cho nhiều file một lúc (giữ nguyên các thẻ khác của từng file). */
+    public function bulkTags(Request $request)
+    {
+        $this->guard($request);
+        $d = $request->validate([
+            'ids' => 'required|array|min:1|max:500', 'ids.*' => 'integer',
+            'add' => 'nullable|array|max:'.MediaLibrary::MAX_TAGS, 'add.*' => 'string|max:40',
+            'remove' => 'nullable|array|max:50', 'remove.*' => 'string|max:40',
+        ]);
+        $add = MediaLibrary::normalizeTags($d['add'] ?? []);
+        $remove = array_values(array_diff(MediaLibrary::normalizeTags($d['remove'] ?? []), $add));
+        abort_if(!$add && !$remove, 422, 'Chọn ít nhất một thẻ để gắn hoặc bỏ.');
+        $items = Media::with('tagRows')->whereIn('id', $d['ids'])->get();
+        DB::transaction(function () use ($items, $add, $remove) {
+            foreach ($items as $m) {
+                $current = $m->tagRows->pluck('tag')->all();
+                $next = array_values(array_diff(array_unique([...$current, ...$add]), $remove));
+                if (count($next) > MediaLibrary::MAX_TAGS) {
+                    abort(422, 'File “'.($m->original_name ?: $m->file).'” sẽ vượt '.MediaLibrary::MAX_TAGS.' thẻ.');
+                }
+                if ($remove) $m->tagRows()->whereIn('tag', $remove)->delete();
+                foreach (array_diff($add, $current) as $tag) $m->tagRows()->create(['tag' => $tag]);
+            }
+        });
+        Audit::log('content.media_tags', null, 'Gắn/bỏ thẻ cho '.$items->count().' file'
+            .($add ? ' · thêm: '.implode(', ', $add) : '').($remove ? ' · bỏ: '.implode(', ', $remove) : ''));
+        return Media::with('tagRows')->whereIn('id', $items->pluck('id'))->get()->map(fn (Media $m) => $this->present($m));
+    }
+
     public function destroy(Request $request, int $id)
     {
         $this->guard($request);
