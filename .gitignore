@@ -19,3 +19,6 @@ backend/.phpunit.result.cache
 deploy/cpanel/deploy.env
 frontend/tmp/
 frontend/stderr.log
+# Cấu hình PHP do cPanel (MultiPHP INI Editor) quản lý trên máy chủ — không đưa vào git
+backend/public/.user.ini
+backend/storage/framework/testing/
